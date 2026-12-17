@@ -1,3 +1,4 @@
+import { cityStyle } from '../render/civic.ts';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { SLOT_TYPES } from '../data/slots.ts';
 import { DEPOSITS, GOODS } from '../data/goods.ts';
@@ -71,8 +72,10 @@ export function CityScene({
   const depKey = [...deps.values()]
     .map(l => l.map(x => `${x.color}${x.state}${x.slots.join('.')}`).join(','))
     .join(';');
+  const style = cityStyle(game, c);
   const view: CityView = {
-    key: `${c.id}|${c.tier}|${open.join(',')}|${ordered.map(d => d.id + ':' + d.slots.map(x => (x.type ?? '-') + (x.built ? '+' : '')).join(',')).join(';')}|${depKey}`,
+    style,
+    key: `${c.id}|${JSON.stringify(style)}|${open.join(',')}|${ordered.map(d => d.id + ':' + d.slots.map(x => (x.type ?? '-') + (x.built ? '+' : '')).join(',')).join(';')}|${depKey}`,
     seed: c.id * 7919 + 13,
     districts: [
       ...ordered.map(d => ({

@@ -9,6 +9,7 @@ import { NationDialog } from './NationDialog.tsx';
 import { CrisisDialog } from './CrisisDialog.tsx';
 import { StatsChart, StatsDialog } from './StatsDialog.tsx';
 import { CRISIS } from '../engine/crises.ts';
+import { milestone, Milestone, ReportHeading } from './Folio.tsx';
 import { TECHS } from '../data/techs.ts';
 import type { BattleReport } from '../engine/combat.ts';
 import {
@@ -223,6 +224,7 @@ export function Game({
   const [map3d, setMap3d] = useState(mapMode() === '3d');
   const [center, setCenter] = useState<{ hex: number; n: number } | null>(null);
   const [view, setView] = useState<[number, number, number, number] | null>(null);
+  const [chart, setChart] = useState<'Terrain' | 'Realms' | 'Routes'>('Terrain');
   const [mini, setMini] = useState(() => {
     try {
       return localStorage.getItem('hu-minimap') !== '0';
@@ -246,6 +248,7 @@ export function Game({
     if (dialog) setMenuOpen(false);
   }, [dialog]);
   const [muted, setMute] = useState(isMuted());
+  const [occasion, setOccasion] = useState<ReturnType<typeof milestone>>();
   const [turnBanner, setTurnBanner] = useState(0);
   // the gold sheen across the top bar when a new turn begins (0: none playing)
   const [sheen, setSheen] = useState(0);
@@ -305,9 +308,20 @@ export function Game({
     return r;
   };
 
-  const selKey = sel ? `${sel.kind}:${'id' in sel ? sel.id : ''}` : '';
+  const reportDecision = (r: Result) => {
+    if (r.ok) sound.decide();
+    report(r);
+  };
+
+  const selKey = sel ? `${sel.kind}:${'id' in sel ? sel.id : sel.hex}` : '';
   useEffect(() => {
-    if (selKey) sound.click();
+    if (!sel) return;
+    if (sel.kind === 'hex' && me.explored[sel.hex]) {
+      const veg = game.map.vegetation[sel.hex];
+      if (isWaterHex(game, sel.hex)) return sound.landscape('surf');
+      if (veg === 'forest' || veg === 'jungle') return sound.landscape('leaves');
+    }
+    sound.click();
   }, [selKey]);
   const vis = useMemo(() => visibleHexes(game, me.id), [version]);
   const selF = sel?.kind === 'formation' ? formation(game, sel.id) : undefined;
@@ -555,12 +569,16 @@ export function Game({
   };
   const runEndTurn = () => {
     const events = endTurn(game);
+    const entry = milestone(events);
     setLastReport(events);
     if (!reducedMotion()) {
+      setOccasion(entry);
       setTurnBanner(game.turn);
       setSheen(game.turn);
     }
-    sound.turn();
+    if (entry) sound.fanfare(entry.label === 'Research complete');
+    else if (events.some(e => e.endsWith(' finished.'))) sound.build();
+    else sound.turn();
     const every = settings().autosave;
     if (every && game.turn % every === 0) {
       const saved = saveGame(game);
@@ -1135,6 +1153,17 @@ export function Game({
           >
             <Icon name="sight" /> Find
           </button>
+          {mini && (
+            <button
+              className="link"
+              title="Cycle terrain, political territory and routes (brown roads, black railways)"
+              onClick={() =>
+                setChart(chart === 'Terrain' ? 'Realms' : chart === 'Realms' ? 'Routes' : 'Terrain')
+              }
+            >
+              {chart} ↻
+            </button>
+          )}
           <button
             className="link"
             onClick={toggleMini}
@@ -1154,7 +1183,16 @@ export function Game({
             </button>
           )}
         </div>
-        {mini && <Minimap game={game} civId={me.id} version={version} view={view} onJump={focus} />}
+        {mini && (
+          <Minimap
+            layer={chart}
+            game={game}
+            civId={me.id}
+            version={version}
+            view={view}
+            onJump={focus}
+          />
+        )}
       </div>
       <nav className="left-rail" aria-label="Realm">
         {HUBS.map(h => (
@@ -1379,7 +1417,7 @@ export function Game({
             onAbsorb={id => report(absorb(game, me.id, id) as Result)}
             onDeal={(id, o) => {
               const r = proposeDeal(game, me.id, id, o);
-              report({ ok: r.ok, msg: r.msg } as Result);
+              reportDecision({ ok: r.ok, msg: r.msg } as Result);
             }}
           />
         )}
@@ -1488,10 +1526,11 @@ export function Game({
         <div
           className="turn-banner hu-banner"
           key={turnBanner}
+          style={occasion ? { animationDuration: 2200 / settings().animSpeed + 'ms' } : undefined}
           aria-hidden
           onAnimationEnd={e => e.animationName === 'hu-banner' && setTurnBanner(0)}
         >
-          Turn {turnBanner}
+          {occasion ? <Milestone entry={occasion} /> : <>Turn {turnBanner}</>}
         </div>
       )}
       {busy && (
@@ -1529,6 +1568,7 @@ export function Game({
               ×
             </button>
           </header>
+          <ReportHeading lines={summary} />
           <NewsList
             game={game}
             civId={me.id}
@@ -1665,9 +1705,9 @@ export function Game({
           civ={me}
           perTurn={culturePerTurn}
           onClose={() => setDialog(null)}
-          onPick={d => report(pickTome(game, me.id, d))}
-          onBuy={id => report(buyMission(game, me.id, id))}
-          onMajor={() => report(buyMajor(game, me.id))}
+          onPick={d => reportDecision(pickTome(game, me.id, d))}
+          onBuy={id => reportDecision(buyMission(game, me.id, id))}
+          onMajor={() => reportDecision(buyMajor(game, me.id))}
         />
       )}
       {dialog?.kind === 'realm-event' && (
@@ -1819,7 +1859,7 @@ export function Game({
           onClose={() => setDialog(null)}
           onDeal={(id, o) => {
             const r = proposeDeal(game, me.id, id, o);
-            report({ ok: r.ok, msg: r.msg } as Result);
+            reportDecision({ ok: r.ok, msg: r.msg } as Result);
           }}
         />
       )}
@@ -1834,7 +1874,7 @@ export function Game({
           onAbsorb={id => report(absorb(game, me.id, id) as Result)}
           onDeal={(id, o) => {
             const r = proposeDeal(game, me.id, id, o);
-            report({ ok: r.ok, msg: r.msg } as Result);
+            reportDecision({ ok: r.ok, msg: r.msg } as Result);
           }}
         />
       )}
@@ -1890,6 +1930,7 @@ export function Game({
           p={proposal}
           onAnswer={yes => {
             const r = answerProposal(game, proposal.id, yes);
+            if (r.ok) sound.decide();
             report({ ok: r.ok, msg: r.msg } as Result);
           }}
         />

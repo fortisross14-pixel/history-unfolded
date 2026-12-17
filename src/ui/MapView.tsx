@@ -14,7 +14,7 @@ interface Renderer {
   centerOn(s: GameState, hex: number, ins?: Insets): void;
   hexAtScreen(s: GameState, x: number, y: number): number;
   zoomAt(x: number, y: number, f: number): void;
-  draw(s: GameState, civId: number, ov: Overlay): void;
+  draw(s: GameState, civId: number, ov: Overlay, version: number): void;
   viewRect(): [number, number, number, number];
   dispose?(): void;
 }
@@ -75,8 +75,8 @@ export function MapView({
   const [canvasGen, setCanvasGen] = useState(0);
   /** start the renderer again (after a failed frame or a lost GPU context); true = 2D */
   const rebuild = useRef<((flat: boolean) => void) | null>(null);
-  const props = useRef({ game, civId, overlay, onClick, onMove, onHover, onView, insets });
-  props.current = { game, civId, overlay, onClick, onMove, onHover, onView, insets };
+  const props = useRef({ game, civId, version, overlay, onClick, onMove, onHover, onView, insets });
+  props.current = { game, civId, version, overlay, onClick, onMove, onHover, onView, insets };
 
   const redraw = () => {
     if (frame.current) return;
@@ -86,7 +86,12 @@ export function MapView({
       if (!r) return;
       const t0 = performance.now();
       try {
-        r.draw(props.current.game, props.current.civId, props.current.overlay);
+        r.draw(
+          props.current.game,
+          props.current.civId,
+          props.current.overlay,
+          props.current.version,
+        );
         failures.current = 0;
       } catch (err) {
         // a frame that throws must not leave the map blank: rebuild the renderer, and after a

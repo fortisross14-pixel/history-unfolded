@@ -1,3 +1,6 @@
+import type { cityStyle } from './civic.ts';
+import type { Loadout } from '../data/items.ts';
+import { eaves, hull } from './lofts.ts';
 /**
  * The settlement in low-poly 3D: each district a 3×3 plinth of tiles, one low-poly model per
  * building, scaffolding where something is being built, staked plots where nothing is, and
@@ -24,6 +27,7 @@ export interface DistrictView {
   deposits?: { color: string; state: 'worked' | 'workable' | 'not-yet'; slots: number[] }[];
 }
 export interface CityView {
+  style: ReturnType<typeof cityStyle>;
   key: string;
   seed: number;
   districts: DistrictView[];
@@ -1259,7 +1263,9 @@ export class CityScene3D {
           ? BUILDERS.empty
           : !s.built
             ? scaffold
-            : (builderFor(s.type) ?? generic(s.group));
+            : s.type === 'town-hall' && this.view
+              ? civicHall(this.view.style)
+              : (builderFor(s.type) ?? generic(s.group));
       const ground = make(t, rr) || C.grass;
       if (s?.type && s.built) props(t, ground, rr);
       const top = add(t, new THREE.BoxGeometry(TILE, 0.06, TILE), ground, 0, -0.03, 0);
@@ -1412,5 +1418,141 @@ export class CityScene3D {
     ray.setFromCamera(p, this.cam);
     const hit = ray.intersectObjects(this.tops, true)[0];
     return hit?.object.userData.pick as Pick | undefined;
+  }
+}
+
+// These unindexed meshes bake with the same vertex colours as the stock kit.
+function loftMesh(vertices: number[]) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+/** Civic landmarks share a footprint and staircase. Local materials determine
+ * early silhouettes, then investment and national directions change the skyline. */
+export function civicHall({ age, family, accent, tier }: ReturnType<typeof cityStyle>): Builder {
+  return g => {
+    const rank = ['settlement', 'town', 'large-town', 'city', 'large-city', 'metropolis'].indexOf(
+      tier,
+    );
+    const stone = family === 'earth' || family === 'court' ? '#d5a368' : '#f6e2ba';
+    const roof = age >= 4 ? '#385e64' : '#b34426';
+    const base = 0.075 + 0.022 * rank;
+    const height = base + 0.26 + 0.025 * rank + 0.025 * age;
+    box(g, 0.88, base, 0.68, '#b49875');
+    box(g, 0.51, base / 2, 0.13, stone, 0, 0, 0.38);
+    box(g, 0.62, height - base, 0.46, stone, 0, base, -0.06);
+    box(g, 0.13, 0.23, 0.025, C.timber, 0, base, 0.18);
+    for (const x of [-0.29, -0.11, 0.11, 0.29])
+      cyl(g, 0.028, 0.037, height - base, stone, x, base, 0.265, 6);
+    box(g, 0.76, 0.05, 0.67, '#aa733b', 0, height, 0);
+    const y = height + 0.05;
+    if (family === 'pavilion') {
+      add(g, loftMesh(eaves), '#235859', 0, y, 0);
+      box(g, 0.32, 0.16, 0.24, stone, 0, y + 0.15);
+      add(g, loftMesh(eaves), '#39726a', 0, y + 0.31, 0).scale.setScalar(0.64);
+    } else if (family === 'spire') {
+      add(g, prism(0.82, 0.26, 0.73), roof, 0, y, 0);
+      box(g, 0.18, 0.39, 0.19, stone, -0.21, y, 0.13);
+      cone(g, 0.17, 0.36, '#304f58', -0.21, y + 0.39, 0.13, 4).rotation.y = Math.PI / 4;
+    } else if (family === 'terrace') {
+      for (let i = 0; i < 4; i++)
+        box(g, 0.68 - i * 0.12, 0.09, 0.56 - i * 0.1, i % 2 ? stone : '#ba5d39', 0, y + i * 0.09);
+      box(g, 0.15, 0.17, 0.18, C.timber, 0, y + 0.36);
+    } else if (family === 'earth') {
+      cone(g, 0.44, 0.35, '#b67933', 0, y, 0, 10);
+      cyl(g, 0.025, 0.025, 0.12, C.timber, 0, y + 0.32);
+    } else if (family === 'court' || family === 'cupola') {
+      cyl(g, 0.235, 0.25, 0.09, stone, 0, y);
+      add(
+        g,
+        new THREE.SphereGeometry(0.235, 10, 5, 0, 2 * Math.PI, 0, Math.PI / 2),
+        '#25636b',
+        0,
+        y + 0.09,
+        0,
+      );
+      cone(g, 0.03, 0.14, '#e9b942', 0, y + 0.31);
+      for (const x of [-0.31, 0.31]) {
+        cyl(g, 0.057, 0.08, 0.27, stone, x, y, -0.18);
+        cone(g, 0.075, family === 'cupola' ? 0.18 : 0.06, roof, x, y + 0.27, -0.18);
+      }
+    } else {
+      add(g, prism(0.82, 0.22, 0.72), roof, 0, y, 0);
+      add(g, prism(0.67, 0.16, 0.02), stone, 0, y, 0.36);
+    }
+    if (rank >= 2 || age >= 3) {
+      for (const x of [-0.36, 0.36]) {
+        if (accent === 'keep') {
+          cyl(g, 0.09, 0.1, 0.47, '#938678', x, base, 0.29, 8);
+          cyl(g, 0.11, 0.09, 0.08, stone, x, base + 0.47, 0.29, 8);
+        } else if (accent === 'bazaar') {
+          for (let i = -1; i < 2; i++)
+            box(g, 0.068, 0.06, 0.2, i ? roof : stone, x + i * 0.066, base + 0.14, 0.36);
+          box(g, 0.18, 0.14, 0.12, C.timber, x, base, 0.35);
+        } else {
+          cone(
+            g,
+            0.07,
+            accent === 'shrine' ? 0.52 : 0.27,
+            accent === 'shrine' ? '#d7982d' : '#365b36',
+            x,
+            base,
+            0.29,
+          );
+        }
+      }
+    }
+    if (age >= 5) {
+      for (const x of [-0.33, 0.33]) {
+        cyl(g, 0.048, 0.076, 0.94, '#853d2a', x, 0, -0.32);
+        cyl(g, 0.06, 0.06, 0.065, '#393940', x, 0.93, -0.32);
+      }
+    }
+    return C.paved;
+  };
+}
+
+export function fleetModel(g: THREE.Group, l: Loadout, colour: string) {
+  const ship = new THREE.Group();
+  g.add(ship);
+  ship.rotation.y = 0.48;
+  ship.scale.setScalar(0.61);
+  const tall = ['carrack', 'galleon', 'cog'].includes(l.armour);
+  const depth = tall ? 1.35 : l.armour === 'dugout' ? 0.56 : 0.86;
+  add(ship, loftMesh(hull), tall ? '#4e2b1e' : '#94562f', 0, 0, 0).scale.set(
+    1,
+    depth,
+    tall ? 1.15 : 0.86,
+  );
+  const deck = 0.18 * depth;
+  box(ship, 0.72, 0.024, 0.2, '#d49e58', -0.03, deck);
+  if (tall) box(ship, 0.19, 0.115, 0.2, colour, -0.32, deck);
+  if (l.mount === 'oars' || l.armour === 'galley-hull') {
+    for (let j = -2; j <= 2; j++)
+      box(ship, 0.018, 0.017, 0.53, C.timber, j * 0.13, deck - 0.025).rotation.y = -0.24;
+  }
+  if (l.mount !== 'oars') {
+    for (const x of l.mount === 'full-rig' ? [-0.24, 0.09, 0.31] : [0]) {
+      const h = x > 0.2 ? 0.47 : 0.69;
+      cyl(ship, 0.011, 0.018, h, C.timber, x, deck);
+      if (l.kit === 'lookout') cyl(ship, 0.052, 0.035, 0.045, C.timber, x, deck + h - 0.03);
+      if (l.mount === 'lateen-sail') {
+        add(ship, prism(0.64, 0.42, 0.018), C.white, x, deck + 0.12, 0).rotation.z = 0.36;
+      } else {
+        const width = l.mount === 'full-rig' ? 0.27 : 0.44;
+        const sail = box(ship, width, h * 0.58, 0.026, '#fff2ce', x, deck + 0.14);
+        sail.rotation.y = 0.39;
+        box(ship, width + 0.015, 0.045, 0.031, colour, x, deck + 0.16).rotation.y = 0.39;
+        box(ship, width + 0.06, 0.023, 0.034, C.timber, x, deck + 0.14 + h * 0.58).rotation.y =
+          0.39;
+      }
+    }
+  }
+  if (l.weapon === 'broadside' || l.weapon === 'deck-guns') {
+    for (const i of [-1, 0, 1]) box(ship, 0.047, 0.052, 0.45, '#232738', i * 0.16, deck + 0.019);
+  } else if (l.weapon === 'ram') {
+    box(ship, 0.24, 0.045, 0.053, '#c08a37', 0.49, 0.08);
   }
 }

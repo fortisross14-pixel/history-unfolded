@@ -20,7 +20,7 @@ type W = {
   indexedDB: any;
   document: any;
 };
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
 const page = await (await browser.newContext()).newPage();
 const errors: string[] = [];
 page.on('pageerror', (e: Error) => errors.push(e.message));

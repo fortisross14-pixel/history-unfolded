@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { isWater } from '../data/terrain.ts';
 import { territory } from '../engine/game.ts';
-import { centerUnit, hexAtUnit, pixelSizeUnit } from '../engine/hex.ts';
+import { centerUnit, hexAtUnit, neighbors, pixelSizeUnit } from '../engine/hex.ts';
 import type { GameState } from '../engine/types.ts';
 
 const LAND: Record<string, string> = {
@@ -22,12 +22,14 @@ export function Minimap({
   version,
   view,
   onJump,
+  layer,
 }: {
   game: GameState;
   civId: number;
   version: number;
   /** the part of the world on screen, in hex-radius units */
   view: [number, number, number, number] | null;
+  layer: 'Terrain' | 'Realms' | 'Routes';
   onJump: (hex: number) => void;
 }) {
   const base = useRef<HTMLCanvasElement>(null);
@@ -88,13 +90,42 @@ export function Minimap({
         : game.map.relief[i] === 'mountains'
           ? '#958d80'
           : (LAND[t] ?? '#a7b86f');
-      ctx.fillRect(ox + x * k - r, oy + y * k - r, r * 2, r * 2);
-      const o = own[i];
-      if (o >= 0) {
-        ctx.globalAlpha = 0.45;
-        ctx.fillStyle = game.civs[o].color;
-        ctx.fillRect(ox + x * k - r, oy + y * k - r, r * 2, r * 2);
-        ctx.globalAlpha = 1;
+      const px = ox + x * k,
+        py = oy + y * k;
+      if (game.map.vegetation[i] === 'forest' || game.map.vegetation[i] === 'jungle')
+        ctx.fillStyle = '#648459';
+      const owner = own[i];
+      if (layer === 'Realms' && owner >= 0) ctx.fillStyle = game.civs[owner].color;
+      if (layer === 'Routes' && !isWater(t)) ctx.fillStyle = '#ded1aa';
+      ctx.beginPath();
+      for (let corner = 0; corner < 6; corner++) {
+        const theta = ((corner + 0.5) * Math.PI) / 3;
+        ctx.lineTo(px + Math.cos(theta) * (r + 0.25), py + Math.sin(theta) * (r + 0.25));
+      }
+      ctx.fill();
+    }
+    // Draw drainage and connected routes only between charted endpoints.
+    ctx.lineCap = 'round';
+    for (let i = 0; i < known.length; i++) {
+      if (!known[i]) continue;
+      const link = (n: number, color: string, weight: number) => {
+        if (n < 0 || !known[n]) return;
+        const [a, b] = centerUnit(g, i),
+          [x, y] = centerUnit(g, n);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = weight;
+        ctx.beginPath();
+        ctx.moveTo(ox + a * k, oy + b * k);
+        ctx.lineTo(ox + x * k, oy + y * k);
+        ctx.stroke();
+      };
+      if (game.map.river[i] && k > 2) link(game.map.riverTo[i], '#477e93', Math.min(2, k * 0.22));
+      if (layer === 'Routes' && game.roads[i]) {
+        for (const n of neighbors(g, i))
+          if (n > i && game.roads[n]) {
+            const rail = game.roads[i] === 2 && game.roads[n] === 2;
+            link(n, rail ? '#302b29' : '#ac5327', rail ? 2 : 1.25);
+          }
       }
     }
     for (const city of game.cities) {
@@ -109,7 +140,7 @@ export function Minimap({
       ctx.stroke();
     }
     ctx.restore();
-  }, [game, civId, version, ox, oy, k]);
+  }, [game, civId, version, ox, oy, k, layer]);
 
   // the frame of what is on screen
   useEffect(() => {

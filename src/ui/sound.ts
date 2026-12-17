@@ -18,12 +18,13 @@ let muted = (() => {
 let volume = 1;
 export function setVolume(v: number) {
   volume = Math.max(0, Math.min(1, v));
-  if (master) master.gain.value = 0.2 * volume;
+  if (master) master.gain.value = muted ? 0 : 0.2 * volume;
 }
 
 export const isMuted = () => muted;
 export function setMuted(m: boolean) {
   muted = m;
+  setVolume(volume);
   try {
     localStorage.setItem(KEY, m ? '1' : '0');
   } catch {
@@ -37,7 +38,7 @@ function audio(): AudioContext | null {
     ctx = new AudioContext();
     master = ctx.createGain();
     // about -14 dB: these sit under whatever the player is listening to
-    master.gain.value = 0.2 * volume;
+    master.gain.value = muted ? 0 : 0.2 * volume;
     master.connect(ctx.destination);
   }
   if (ctx.state === 'suspended') void ctx.resume();
@@ -90,6 +91,12 @@ export const sound = {
   click() {
     tone(vary(880), 0.05, 'triangle', 0.25);
   },
+  landscape(kind: 'surf' | 'leaves') {
+    // Two short gusts on deliberate selection, never a looping background track.
+    const freq = kind === 'surf' ? 470 : 2300;
+    noise(0.45, 0.12, 0, vary(freq), 0.85);
+    noise(0.32, 0.07, 0.17, vary(freq * 1.4), 0.7);
+  },
   march() {
     for (let i = 0; i < 3; i++) noise(0.07, 0.5, i * 0.11, vary(500, 0.15), 2);
   },
@@ -103,6 +110,25 @@ export const sound = {
   },
   capture() {
     [392, 523, 659].forEach((f, i) => tone(f, 0.35, 'triangle', 0.22, i * 0.12));
+  },
+  decide() {
+    noise(0.16, 0.21, 0, vary(1900), 1);
+    tone(330, 0.35, 'triangle', 0.14, 0.04);
+    tone(494, 0.45, 'sine', 0.11, 0.12);
+  },
+  build() {
+    for (const at of [0, 0.11]) {
+      noise(0.06, 0.32, at, 970, 2);
+      tone(vary(240), 0.14, 'triangle', 0.15, at, -65);
+    }
+    tone(660, 0.48, 'sine', 0.12, 0.21);
+  },
+  fanfare(discovery: boolean) {
+    const notes = discovery ? [392, 587, 784] : [196, 294, 392, 494, 587];
+    notes.forEach((pitch, i) => {
+      tone(pitch, 0.8, 'triangle', 0.15, i * 0.12);
+      tone(pitch * 2.005, 0.42, 'sine', 0.055, i * 0.12);
+    });
   },
   turn() {
     tone(587, 0.5, 'sine', 0.18);

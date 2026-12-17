@@ -1,3 +1,4 @@
+import { Folio } from './Folio.tsx';
 import { useState } from 'react';
 import { ERAS, ageOf } from '../data/techs.ts';
 import type { GameState } from '../engine/types.ts';
@@ -190,15 +191,23 @@ export function StatsDialog({
                 Yours
               </button>
             </div>
+            <Folio
+              techs={game.civs[civId].techs}
+              subject="knowledge"
+              caption={mineOnly ? game.civs[civId].name : 'Annals of the known world'}
+            />
             <ol className="chronicle">
               {entries.length ? (
                 entries.map((e, i) => (
-                  <li key={i} className={e.civId === civId ? 'me' : ''}>
+                  <li key={i} data-kind={e.kind} className={e.civId === civId ? 'me' : ''}>
                     <span className="chron-turn">Turn {e.turn}</span>
                     <span className="chron-mark" style={{ color: game.civs[e.civId]?.color }}>
                       {KIND_MARK[e.kind]}
                     </span>
-                    <span>{e.text}</span>
+                    <span>
+                      <small className="chron-subject">{game.civs[e.civId]?.name}</small>
+                      {e.text}
+                    </span>
                   </li>
                 ))
               ) : (

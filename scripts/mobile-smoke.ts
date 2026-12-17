@@ -11,7 +11,7 @@ const { chromium, devices } = require('playwright');
 
 const out = process.argv[2] ?? '.';
 const url = process.argv[3] ?? 'http://localhost:4173/';
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
 const ctx = await browser.newContext({ ...devices['iPhone 13'] });
 const page = await ctx.newPage();
 const errors: string[] = [];

@@ -1,3 +1,7 @@
+import { ageOf } from '../data/techs.ts';
+import { cityStyle } from './civic.ts';
+import { civicHall, fleetModel } from './city3d.ts';
+import { groupCohorts } from '../engine/units.ts';
 /**
  * The playing map in low-poly 3D. It keeps the 2D renderer's contract (camera in screen units,
  * zoomAt, clamp, centerOn, hexAtScreen, draw with overlays), so MapView drives either one.
@@ -59,16 +63,91 @@ const SIN = Math.sin(ELEV),
   COS = Math.cos(ELEV);
 const CHUNK = 10;
 const TOP: Record<string, string> = {
-  ocean: '#4f7f9a',
-  coast: '#6f9fb0',
-  lake: '#6f9fb0',
-  grassland: '#a7b86f',
-  plains: '#c4b676',
-  desert: '#dcc58a',
-  tundra: '#a9a58a',
+  ocean: '#235779',
+  coast: '#389f9f',
+  lake: '#389f9f',
+  grassland: '#a2bf68',
+  plains: '#d5bb6c',
+  desert: '#edbe76',
+  tundra: '#a7ae9b',
   snow: '#eef0ee',
 };
 
+type Point = [number, number, number];
+/** Write the miniature landscape straight to the chunk buffers. All coordinates are local
+ * to the current hex. The last range contains only near-view details and can be dropped
+ * without rebuilding the chunk or changing the topology of its silhouette. */
+class Landscape {
+  x = 0;
+  y = 0;
+  z = 0;
+  positions: number[] = [];
+  colours: number[] = [];
+  tri(a: Point, b: Point, c: Point, A: THREE.Color, B = A, C = A) {
+    for (const p of [a, b, c]) this.positions.push(this.x + p[0], this.y + p[1], this.z + p[2]);
+    this.colours.push(A.r, A.g, A.b, B.r, B.g, B.b, C.r, C.g, C.b);
+  }
+  geometry() {
+    const mesh = new THREE.BufferGeometry();
+    mesh.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
+    mesh.setAttribute('color', new THREE.Float32BufferAttribute(this.colours, 3));
+    mesh.computeVertexNormals();
+    return mesh;
+  }
+  // An irregular crest with a jagged snow line. The same profile makes wind-carved dunes.
+  peak(px: number, pz: number, radius: number, h: number, r: () => number, sand: boolean) {
+    const rock = new THREE.Color(sand ? '#cf914a' : '#736962');
+    const stone = new THREE.Color(sand ? '#ffe2a0' : '#b8af9e');
+    const snow = new THREE.Color('#fbffff');
+    const summit: Point = [px + radius * (r() - 0.5) * 0.55, h, pz + radius * (r() - 0.5) * 0.5];
+    const foot: Point[] = [],
+      line: Point[] = [];
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4,
+        d = radius * (0.74 + r() * 0.33),
+        t = sand ? 0.72 : 0.54 + r() * 0.29;
+      const v: Point = [px + Math.cos(a) * d, -0.02, pz + Math.sin(a) * d * (sand ? 0.44 : 1)];
+      foot.push(v);
+      line.push([v[0] * (1 - t) + summit[0] * t, h * t, v[2] * (1 - t) + summit[2] * t]);
+    }
+    for (let k = 0; k < 8; k++) {
+      const j = (k + 1) % 8;
+      this.tri(foot[k], line[k], foot[j], rock, stone, rock);
+      this.tri(line[k], line[j], foot[j], stone, stone, rock);
+      this.tri(line[k], summit, line[j], sand ? stone : snow);
+    }
+  }
+  // Tiered firs and broad, irregular crowns. Baked dark roots keep contact at atlas scale.
+  grove(px: number, pz: number, h: number, pine: boolean, r: () => number) {
+    const crown = new THREE.Color(pine ? '#164642' : '#325632');
+    const light = new THREE.Color(pine ? '#6ca16c' : r() < 0.22 ? '#d4ae4e' : '#a2c64b');
+    light.lerp(crown, r() * 0.35);
+    const rad = h * (pine ? 0.28 : 0.44);
+    const summit: Point = [px + 0.04, h, pz];
+    const ring = (k: number, scale: number, height: number): Point => [
+      px + Math.cos((k * Math.PI) / 3) * rad * scale,
+      h * height,
+      pz + Math.sin((k * Math.PI) / 3) * rad * scale,
+    ];
+    for (let i = 0; i < 6; i++) {
+      const a = ring(i, 1, 0.22),
+        b = ring(i + 1, 1, 0.22);
+      const c = ring(i, pine ? 0.38 : 0.86, 0.7),
+        d = ring(i + 1, pine ? 0.38 : 0.86, 0.7);
+      this.tri(a, c, b, crown, light, crown);
+      this.tri(c, d, b, light, light, crown);
+      this.tri(
+        pine ? ring(i, 0.78, 0.48) : c,
+        summit,
+        pine ? ring(i + 1, 0.78, 0.48) : d,
+        pine ? crown : light,
+        light,
+        pine ? crown : light,
+      );
+      this.tri(ring(i, 1.05, 0.006), [px, 0.003, pz], ring(i + 1, 1.05, 0.006), crown);
+    }
+  }
+}
 const baked = new THREE.MeshStandardMaterial({
   vertexColors: true,
   flatShading: true,
@@ -122,10 +201,10 @@ const bakedMesh = (root: THREE.Object3D, shadow = true) => {
  * formation's owner shows at any zoom and on any ground.
  */
 function nationBase(g: THREE.Object3D, colour: string, r: number) {
-  const pale = new THREE.Color(colour).lerp(new THREE.Color('#fff8ea'), 0.55).getStyle();
+  const pale = new THREE.Color(colour).lerp(new THREE.Color('#d5c599'), 0.94).getStyle();
   cyl(g, r + 0.012, r + 0.016, 0.01, '#2a2620', 0, -0.006, 0, 20);
   cyl(g, r, r, 0.014, colour, 0, -0.004, 0, 20);
-  cyl(g, r * 0.72, r * 0.72, 0.016, pale, 0, -0.004, 0, 20);
+  cyl(g, r * 0.87, r * 0.87, 0.016, pale, 0, -0.004, 0, 20);
 }
 
 /**
@@ -325,7 +404,7 @@ function depositMark(
 }
 
 /** a hex's main formation: base radius before scaling (× UNIT_SCALE on the map) */
-const BIG_BASE = 0.262;
+const BIG_BASE = 0.211;
 
 /** how much larger than the land troops and ships are drawn */
 const UNIT_SCALE = 3;
@@ -392,7 +471,7 @@ export class World3DRenderer {
   private dpr = 1;
 
   private game: GameState | null = null;
-  private chunks = new Map<string, { key: string; mesh: THREE.Mesh | null }>();
+  private chunks = new Map<string, { revision: string; key: string; mesh: THREE.Mesh | null }>();
   private cities = new Map<number, { key: string; mesh: THREE.Object3D | null }>();
   /** raider camps on the map, by hex */
   private camps = new Map<number, THREE.Object3D>();
@@ -406,8 +485,18 @@ export class World3DRenderer {
   private strengths = new Map<number, { key: string; n: number }>();
   private units = new Map<number, { key: string; mesh: THREE.Object3D }>();
   private border: { key: string; mesh: THREE.Mesh | null } = { key: '', mesh: null };
+  private hover = new THREE.LineLoop(
+    new THREE.BufferGeometry().setFromPoints(
+      Array.from({ length: 6 }, (_, k) => {
+        const a = ((60 * k - 30) * Math.PI) / 180;
+        return new THREE.Vector3(Math.cos(a) * 0.96, 0, Math.sin(a) * 0.96);
+      }),
+    ),
+    new THREE.LineBasicMaterial({ color: '#fffaf0', transparent: true, opacity: 0.9 }),
+  );
   private overlay: { key: string; group: THREE.Group } = { key: '', group: new THREE.Group() };
   private fog: THREE.InstancedMesh | null = null;
+  private visibilityRevision = '';
   private fogKey = '';
   private motion = new Motion();
   private landGroup = new THREE.Group();
@@ -415,19 +504,22 @@ export class World3DRenderer {
   private unitGroup = new THREE.Group();
 
   constructor(canvas: HTMLCanvasElement, _assets?: Assets) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
-    this.renderer.setClearColor('#e8dcc0');
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    this.renderer.setClearColor(0, 0);
+    // Frame the founding expedition tightly on desktop, keeping the touch scale intact.
+    if (canvas.clientWidth >= 1150)
+      this.cam.zoom = Math.min(72, Math.max(46, canvas.clientHeight / 13));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.scene.add(new THREE.HemisphereLight(0xfff6e2, 0x7a6e58, 1.2));
-    this.sun = new THREE.DirectionalLight(0xfff1d6, 2.2);
+    this.scene.add(new THREE.HemisphereLight(0xe0f2ff, 0x9688a0, 1.54));
+    this.sun = new THREE.DirectionalLight(0xffebc8, 2.19);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.bias = -0.0006;
     this.sun.shadow.normalBias = 0.03;
     this.scene.add(this.sun, this.sun.target);
-    this.scene.add(this.landGroup, this.cityGroup, this.unitGroup, this.overlay.group);
+    this.scene.add(this.landGroup, this.cityGroup, this.unitGroup, this.overlay.group, this.hover);
     // names, counts and battle numbers: a 2D canvas over the scene
     this.labels = document.createElement('canvas');
     Object.assign(this.labels.style, {
@@ -442,6 +534,8 @@ export class World3DRenderer {
   }
 
   dispose() {
+    this.hover.geometry.dispose();
+    this.hover.material.dispose();
     this.renderer.dispose();
     this.labels.remove();
   }
@@ -565,15 +659,10 @@ export class World3DRenderer {
 
   private top(s: GameState, i: number) {
     const m = s.map;
-    return m.terrain[i] === 'ocean'
-      ? -0.18
-      : isWater(m.terrain[i])
-        ? -0.1
-        : m.relief[i] === 'hills'
-          ? 0.28
-          : m.relief[i] === 'mountains'
-            ? 0.4
-            : 0.12;
+    // Shallow and deep water share a waterline. Elevation steps would draw
+    // dark cliff edges in the middle of the sea.
+    if (isWater(m.terrain[i])) return -0.1;
+    return m.relief[i] === 'hills' ? 0.28 : m.relief[i] === 'mountains' ? 0.4 : 0.12;
   }
 
   private buildChunk(s: GameState, civId: number, cx: number, cy: number): THREE.Mesh | null {
@@ -582,6 +671,8 @@ export class World3DRenderer {
     const known = s.civs[civId].explored;
     const root = new THREE.Group();
     const top = (i: number) => this.top(s, i);
+    const land = new Landscape(),
+      detail = new Landscape();
     const ruinHexes = new Set((s.ruins ?? []).map(x => x.hex));
     for (let row = cy * CHUNK; row < Math.min(g.h, (cy + 1) * CHUNK); row++)
       for (let col = cx * CHUNK; col < Math.min(g.w, (cx + 1) * CHUNK); col++) {
@@ -594,46 +685,80 @@ export class World3DRenderer {
         const tile = new THREE.Group();
         tile.position.set(x, 0, z);
         root.add(tile);
-        const hgt = y + 0.5;
-        add(
-          tile,
-          new THREE.CylinderGeometry(0.985, 0.985, hgt, 6),
-          TOP[t] ?? C.grass,
-          0,
-          y - hgt / 2,
-          0,
-        );
-        add(
-          tile,
-          new THREE.CylinderGeometry(0.99, 0.99, 0.4, 6),
-          isWater(t) ? '#3f6a80' : '#8c7a58',
-          0,
-          -0.7,
-          0,
-        );
+        land.x = detail.x = x;
+        land.y = detail.y = y;
+        land.z = detail.z = z;
+        const water = isWater(t);
+        const shade = new THREE.Color(TOP[t] ?? C.grass).multiplyScalar(0.9 + r() * 0.19);
+        const middle: Point = [(r() - 0.5) * 0.6, 0, (r() - 0.5) * 0.6];
+        const edge = (a: number, d: number, h = 0): Point => [d * Math.cos(a), h, d * Math.sin(a)];
+        // Draw only exposed sides, with an ochre sandstone bed at the chart edge.
+        for (let k = 0; k < 6; k++) {
+          const a = (k * Math.PI) / 3,
+            left = a - Math.PI / 6,
+            right = a + Math.PI / 6;
+          const n = hexAtUnit(g, x + SQRT3 * Math.cos(a), z + SQRT3 * Math.sin(a));
+          const knownNeighbour = n >= 0 && known[n];
+          const depth = knownNeighbour ? top(n) - y : -y - 0.56;
+          const shore = knownNeighbour && water !== isWater(m.terrain[n]);
+          const rim = shade.clone().multiplyScalar(0.76 + r() * 0.2);
+          if (shore) rim.set(water ? '#84d9bc' : '#edd59c');
+          else if (knownNeighbour) rim.lerp(new THREE.Color(TOP[m.terrain[n]]), 0.24);
+          const l = edge(left, 1),
+            rr = edge(right, 1);
+          land.tri(l, middle, rr, rim, shade, rim);
+          if (depth < 0) {
+            const low = edge(left, 1, depth),
+              lowR = edge(right, 1, depth);
+            const ledge = new THREE.Color(water ? '#246376' : shore ? '#edd2a0' : '#967c54');
+            const bed = new THREE.Color(shore ? '#c4a570' : '#634b35');
+            land.tri(l, rr, low, ledge, ledge, bed);
+            land.tri(low, rr, lowR, bed, ledge, bed);
+          }
+          if (shore && water) {
+            const foam = new THREE.Color('#f4f8cf');
+            const p = edge(a, 0.73 + r() * 0.07, 0.009);
+            detail.tri(edge(left, 0.96, 0.009), p, edge(a, 0.83, 0.009), foam);
+            detail.tri(edge(a, 0.83, 0.009), p, edge(right, 0.96, 0.009), foam);
+          }
+        }
+        const accent = shade.clone().multiplyScalar(water ? 1.72 : 1.26);
+        for (let k = 0; k < (water ? 4 : 8); k++) {
+          const u = r() * 1.26 - 0.63,
+            v = r() * 1.19 - 0.6;
+          const w = (water ? 0.06 : 0.03) + r() * 0.075;
+          detail.tri([u - w, 0.004, v], [u, 0.004, v - 0.025], [u + w, 0.004, v], accent);
+        }
         const deck = new THREE.Group();
         deck.position.y = y;
         tile.add(deck);
-        if (m.relief[i] === 'hills')
-          for (let k = 0; k < 2; k++) {
-            const b = add(
-              deck,
-              new THREE.DodecahedronGeometry(0.28 + r() * 0.1, 0),
-              t === 'snow' ? '#e8ece8' : '#9fae68',
-              (r() - 0.5) * 0.7,
-              0,
-              (r() - 0.5) * 0.7,
+        if (m.relief[i] === 'mountains') {
+          detail.peak(-0.37, -0.12, 0.51, 0.64 + r() * 0.4, r, false);
+          land.peak(0.25, 0.07, 0.59, 0.86 + r() * 0.52, r, false);
+          detail.peak(-0.17, 0.41, 0.39, 0.46 + r() * 0.18, r, false);
+        } else if (t === 'desert') {
+          for (let k = 0; k < 3; k++)
+            land.peak(
+              r() * 0.47 - 0.22,
+              (k - 1) * 0.4,
+              0.4 + r() * 0.22,
+              0.12 + r() * 0.12,
+              r,
+              true,
             );
-            b.scale.y = 0.45;
+        } else if (m.relief[i] === 'hills') {
+          for (let k = 0; k < 2; k++) {
+            const b = ball(
+              deck,
+              0.35 + r() * 0.1,
+              shade.clone().multiplyScalar(0.9).getStyle(),
+              k * 0.5 - 0.25,
+              0,
+              r() * 0.4 - 0.2,
+            );
+            b.scale.y = 0.48;
           }
-        if (m.relief[i] === 'mountains')
-          for (let k = 0; k < 3; k++) {
-            const px = (r() - 0.5) * 0.8,
-              pz = (r() - 0.5) * 0.8,
-              ph = 0.7 + r() * 0.5;
-            cone(deck, 0.38, ph, '#8f877a', px, 0, pz, 5);
-            cone(deck, 0.14, ph * 0.32, '#f3f2ee', px, ph * 0.68, pz, 5);
-          }
+        }
         const veg = m.vegetation[i];
         // a deposit's sign keeps its corner of the hex (+x, -z) clear of trees
         const mark = depositVisible(s, civId, i);
@@ -643,21 +768,18 @@ export class World3DRenderer {
         // settlements and districts clear their own hex of trees
         const built = s.cities.some(c => c.hex === i) || s.districts.some(d => d.hex === i);
         if (!built) {
-          if (veg === 'forest') {
-            const n = 4 + Math.floor(r() * 3);
-            for (let k = 0; k < n; k++) {
-              const px = (r() - 0.5) * 1.1,
-                pz = (r() - 0.5) * 1.1;
-              const kind = t === 'tundra' || t === 'snow' || r() < 0.4 ? 'pine' : 'leaf';
-              if (clearOf(px, pz)) tree(deck, px, pz, 1.6 + r() * 0.6, kind, r);
-            }
-          } else if (veg === 'jungle') {
-            for (let k = 0; k < 5; k++) {
-              const px = (r() - 0.5) * 1.1,
-                pz = (r() - 0.5) * 1.1;
-              if (!clearOf(px, pz)) continue;
-              cyl(deck, 0.03, 0.04, 0.28, C.timber, px, 0, pz, 5);
-              ball(deck, 0.2 + r() * 0.06, r() < 0.5 ? '#3f6e34' : '#4f7f3a', px, 0.36, pz);
+          if (veg === 'forest' || veg === 'jungle') {
+            const cold = t === 'snow' || t === 'tundra';
+            const angle = r() * Math.PI * 2;
+            for (let k = 0; k < 8; k++) {
+              const a = angle + k * 2.4,
+                radius = 0.26 + 0.44 * r();
+              const px = Math.cos(a) * radius,
+                pz = Math.sin(a) * radius;
+              const pine = cold || (veg !== 'jungle' && r() < 0.44);
+              const h = (pine ? 0.53 : 0.34) + r() * 0.31;
+              if (clearOf(px, pz) && !this.occupied.has(i))
+                (k < 3 ? land : detail).grove(px, pz, h * 0.86, pine, r);
             }
           } else if (veg === 'marsh') {
             for (let k = 0; k < 3; k++)
@@ -678,8 +800,6 @@ export class World3DRenderer {
             rock(deck, (r() - 0.5) * 0.9, (r() - 0.5) * 0.9, 0.05);
         }
         if (mark) depositMark(deck, m.deposit[i]!.kind, isWater(t), built, r);
-        if (t === 'ocean' && r() < 0.15)
-          box(deck, 0.3, 0.01, 0.04, '#9fc3d0', (r() - 0.5) * 0.8, 0.005, (r() - 0.5) * 0.8);
         // a river leaves through the edge it shares with the hex downstream
         const to = m.riverTo[i];
         if (m.river[i] && to >= 0 && known[to] && !built) {
@@ -688,30 +808,47 @@ export class World3DRenderer {
           const mx = (x2 - x) / 2 + (z2 - z) * sway * 0.5,
             mz = (z2 - z) / 2 - (x2 - x) * sway * 0.5;
           const w = 0.08 + Math.min(0.16, m.river[i] * 0.015);
-          const yy = Math.max(y, top(to)) + 0.015 - y;
-          const seg = (ax: number, az: number, bx: number, bz: number) => {
-            const L = Math.hypot(bx - ax, bz - az);
-            const b = add(
-              deck,
-              new THREE.BoxGeometry(L + w * 0.6, 0.03, w),
-              '#6f9fb0',
-              (ax + bx) / 2,
-              yy,
-              (az + bz) / 2,
-            );
-            b.rotation.y = -Math.atan2(bz - az, bx - ax);
-          };
-          seg(0, 0, mx, mz);
-          seg(mx, mz, x2 - x, z2 - z);
+          // Keep the river flush with both banks, including where it drops over
+          // the escarpment. A single elevated strip would cut through a unit base.
+          const dx = x2 - x,
+            dz = z2 - z;
+          const ux = (dz / SQRT3) * w * 0.5,
+            uz = (-dx / SQRT3) * w * 0.5;
+          const ink = new THREE.Color('#226e81'),
+            current = new THREE.Color('#66d1c0');
+          const bend = (px: number, pz: number, py: number): [Point, Point] => [
+            [px + ux, py, pz + uz],
+            [px - ux, py, pz - uz],
+          ];
+          const drop = top(to) - y;
+          const ribbon = [
+            bend(0, 0, 0.011),
+            bend(mx * 0.46 - dz * sway * 0.4, mz * 0.46 + dx * sway * 0.4, 0.011),
+            bend(mx, mz, 0.011),
+            bend(mx, mz, drop + 0.011),
+            bend(
+              dx * 0.5 + mx * 0.5 + dz * sway * 0.28,
+              dz * 0.5 + mz * 0.5 - dx * sway * 0.28,
+              drop + 0.011,
+            ),
+            bend(dx, dz, drop + 0.011),
+          ];
+          for (let k = 1; k < ribbon.length; k++) {
+            if (k === 3 && drop === 0) continue;
+            const [a, b] = ribbon[k - 1],
+              [c, d] = ribbon[k];
+            land.tri(a, b, c, ink, current, ink);
+            land.tri(b, d, c, current, current, ink);
+          }
         }
         // roads and railways to the neighbours that have them
-        if (s.roads[i] && !built)
+        if (s.roads[i])
           for (const n of neighbors(g, i)) {
             if (!s.roads[n] || !known[n]) continue;
             const [nx, nz] = centerUnit(g, n);
             const rail = s.roads[i] === 2 && s.roads[n] === 2;
             const L = Math.hypot(nx - x, nz - z) / 2;
-            const yy = Math.max(y, top(n)) + 0.03 - y;
+            const yy = built ? 0.007 : 0.021;
             const b = add(
               deck,
               new THREE.BoxGeometry(L, 0.03, rail ? 0.14 : 0.12),
@@ -721,11 +858,36 @@ export class World3DRenderer {
               (nz - z) / 4,
             );
             b.rotation.y = -Math.atan2(nz - z, nx - x);
+            if (rail) {
+              // Pale sleepers distinguish track from parallel political borders.
+              for (const t of [0.12, 0.25, 0.38]) {
+                const tie = add(
+                  deck,
+                  new THREE.BoxGeometry(0.04, 0.008, 0.18),
+                  '#be9871',
+                  (nx - x) * t,
+                  yy + 0.016,
+                  (nz - z) * t,
+                );
+                tie.rotation.y = b.rotation.y;
+              }
+            }
           }
       }
-    return bakedMesh(root);
+    if (!land.positions.length) return null;
+    const objects = bake(root);
+    const parts = [land.geometry()];
+    if (objects) parts.push(objects);
+    parts.push(detail.geometry());
+    const merged = mergeGeometries(parts, false);
+    merged.userData.atlasCount = merged.attributes.position.count - detail.positions.length / 3;
+    for (const p of parts) p.dispose();
+    const chunk = new THREE.Mesh(merged, baked);
+    chunk.castShadow = chunk.receiveShadow = true;
+    return chunk;
   }
 
+  private occupied = new Set<number>();
   private chunkKey(s: GameState, civId: number, cx: number, cy: number) {
     const g = { w: s.map.w, h: s.map.h };
     const known = s.civs[civId].explored;
@@ -736,8 +898,22 @@ export class World3DRenderer {
       for (let col = cx * CHUNK; col < Math.min(g.w, (cx + 1) * CHUNK); col++) {
         const i = row * g.w + col;
         if (known[i]) k++;
+        if (
+          this.occupied.has(i) &&
+          (s.map.vegetation[i] === 'forest' || s.map.vegetation[i] === 'jungle')
+        )
+          b = (b * 31 + i + 1) | 0;
         if (s.roads[i]) r += s.roads[i] * (i % 97);
       }
+    // Neighbouring reveals change the cliffs, shoreline and connected rivers.
+    const edgeX = cx * CHUNK,
+      edgeZ = cy * CHUNK;
+    for (let n = -1; n <= CHUNK; n++) {
+      for (const offset of [-1, CHUNK]) {
+        k += known[(edgeZ + offset) * g.w + edgeX + n] || 0;
+        k += known[(edgeZ + n) * g.w + edgeX + offset] || 0;
+      }
+    }
     // settlements and districts clear their hexes: count those inside this chunk
     const inside = (h: number) =>
       Math.floor((h % g.w) / CHUNK) === cx && Math.floor(Math.floor(h / g.w) / CHUNK) === cy;
@@ -751,7 +927,7 @@ export class World3DRenderer {
   private cityKey(s: GameState, c: City, known: number[]) {
     const ds = cityDistricts(s, c);
     return [
-      c.tier,
+      JSON.stringify(cityStyle(s, c)),
       c.civId,
       c.siege ? 1 : 0,
       Math.round(c.pop / 1000),
@@ -787,7 +963,7 @@ export class World3DRenderer {
       // what stands here: the built buildings, then those being built, then (in the centre)
       // homes for its people
       const things: Builder[] = [];
-      if (centre) things.push(builderFor('town-hall')!);
+      if (centre) things.push(civicHall(cityStyle(s, c)));
       // world wonders stand by the centre, larger than any building
       const landmarks = new Set<Builder>();
       if (centre) {
@@ -811,13 +987,20 @@ export class World3DRenderer {
         const homes = Math.min(10, Math.max(1, Math.round(c.pop / 600)));
         for (let k = 0; k < homes; k++) things.push(home);
       }
+      // Reserve the prominent central plot for the district's public building.
+      if (!centre) {
+        const focal = d.slots.find(st => st.built && st.type && st.type !== 'houses');
+        const index = focal && focal.type ? things.indexOf(builderFor(focal.type)!) : -1;
+        if (index > 0) [things[0], things[index]] = [things[index], things[0]];
+      }
       const used = things.slice(0, spots.length);
       used.forEach((make, k) => {
         const [px, pz, rot, scale] = spots[k];
         const sub = new THREE.Group();
         sub.position.set(px, 0.01, pz);
         sub.rotation.y = rot;
-        sub.scale.setScalar(landmarks.has(make) && k > 0 ? scale * 1.7 : scale);
+        const footprint = scale * (landmarks.has(make) ? 1.75 : k === 0 ? 1.48 : 1.1);
+        sub.scale.set(footprint, footprint * (k === 0 ? 1.55 : 1.25), footprint);
         const rr = rng(d.id * 131 + k * 17);
         const ground = make(sub, rr) || C.grass;
         // its own patch of ground: paving, a field, a yard
@@ -881,7 +1064,9 @@ export class World3DRenderer {
     const grp = new THREE.Group();
     const col = s.civs[f.civId].color;
     if (f.kind === 'fleet') {
-      boat(grp, 0, 0, 0.6, 2.6);
+      const gear = groupCohorts(f)[0]?.loadout;
+      if (gear) fleetModel(grp, gear, col);
+      else boat(grp, 0, 0, 0.6, 2.6);
       flag(grp, 0, 0.32, 0, col, 0.18);
     } else {
       const pack = packOf(s, f)?.kind;
@@ -892,19 +1077,22 @@ export class World3DRenderer {
         flag(grp, -0.16, 0, -0.12, col, 0.4);
       }
     }
-    // a round base in the people's colour: whose troops these are, at a glance
-    // the hex's main formation stands on a base filling almost the whole hex (inner radius
-    // 0.87 on the map, about 0.84 with its outline); others on the hex get a smaller one
-    nationBase(grp, col, big ? BIG_BASE : 0.12);
+    // A narrow enamel rim surrounds a neutral base. Let soldiers rise above it
+    // without enlarging the footprint or hiding other troops sharing the hex.
+    if (big && f.kind !== 'fleet') grp.scale.set(1.11, 1.22, 1.11);
+    const plinth = new THREE.Group();
+    plinth.add(grp);
+    nationBase(plinth, col, big ? BIG_BASE : 0.12);
     // troops stand much larger than life, as in most strategy maps, so they read at a glance
-    const unit = bakedMesh(grp) ?? grp;
+    const unit = bakedMesh(plinth) ?? plinth;
     unit.scale.setScalar(UNIT_SCALE);
     return unit;
   }
 
   // ---------------------------------------------------------------- drawing
 
-  draw(s: GameState, civId: number, ov: Overlay) {
+  draw(s: GameState, civId: number, ov: Overlay, version: number) {
+    const revision = civId + '/' + version;
     const g: Grid = { w: s.map.w, h: s.map.h };
     const known = s.civs[civId].explored;
     const vis = visibleHexes(s, civId);
@@ -924,9 +1112,14 @@ export class World3DRenderer {
       this.unitGroup.clear();
       this.motion.reset();
       this.border.key = '';
+      this.visibilityRevision = '';
       this.fogKey = '';
     }
     const zoom = this.cam.zoom;
+    // At atlas scale a hex is only 16–24 CSS pixels wide. Sample the terrain
+    // once per CSS pixel and keep the separate label canvas at native density.
+    const density = zoom < 14 ? Math.min(1, this.dpr) : this.dpr;
+    if (this.renderer.getPixelRatio() !== density) this.renderer.setPixelRatio(density);
     // ---- camera
     const tx = this.cam.x + this.w / 2 / zoom;
     const tz = (this.cam.y + this.h / 2 / zoom) / SIN;
@@ -955,6 +1148,11 @@ export class World3DRenderer {
       far: 120,
     });
     this.sun.shadow.camera.updateProjectionMatrix();
+    // Warm afternoon to cool daylight, with neutral fill for faction colours.
+    this.sun.color.set(
+      [0xfff1d6, 0xffe6bf, 0xffebd8, 0xfff1ce, 0xe1edff][ageOf(s.civs[civId].techs) - 1] ??
+        0xfff1d6,
+    );
     this.sun.position.set(tx - 14, 30, tz + 12);
     this.sun.target.position.set(tx, 0, tz);
     this.sun.castShadow = zoom >= 14;
@@ -968,14 +1166,26 @@ export class World3DRenderer {
       c1 = Math.min(Math.ceil(g.w / CHUNK) - 1, Math.floor(wx1 / SQRT3 / CHUNK));
     const r0 = Math.max(0, Math.floor(wz0 / 1.5 / CHUNK)),
       r1 = Math.min(Math.ceil(g.h / CHUNK) - 1, Math.floor(wz1 / 1.5 / CHUNK));
+    this.occupied.clear();
+    for (const f of s.formations) if (f.civId === civId || vis[f.hex]) this.occupied.add(f.hex);
     let budget = 3;
     let more = false;
     for (let cy = r0; cy <= r1; cy++)
       for (let cx = c0; cx <= c1; cx++) {
         const id = `${cx},${cy}`;
-        const key = this.chunkKey(s, civId, cx, cy);
+
         const have = this.chunks.get(id);
-        if (have && have.key === key) continue;
+        if (have?.mesh) {
+          const geo = have.mesh.geometry;
+          geo.setDrawRange(0, zoom < 26 ? geo.userData.atlasCount : Infinity);
+        }
+        // Camera-only redraws never need to scan the terrain arrays.
+        if (have?.revision === revision) continue;
+        const key = this.chunkKey(s, civId, cx, cy);
+        if (have && have.key === key) {
+          have.revision = revision;
+          continue;
+        }
         if (budget-- <= 0) {
           more = true;
           continue;
@@ -985,77 +1195,89 @@ export class World3DRenderer {
           have.mesh.geometry.dispose();
         }
         const mesh = this.buildChunk(s, civId, cx, cy);
-        if (mesh) this.landGroup.add(mesh);
-        this.chunks.set(id, { key, mesh });
-      }
-
-    // ---- borders
-    const bkey = `${s.turn}|${s.cities.map(c => c.civId + ':' + c.hex).join(',')}|${known.reduce((a, v) => a + v, 0)}`;
-    if (bkey !== this.border.key) {
-      if (this.border.mesh) {
-        this.landGroup.remove(this.border.mesh);
-        this.border.mesh.geometry.dispose();
-      }
-      const own = territory(s);
-      const root = new THREE.Group();
-      for (let i = 0; i < g.w * g.h; i++) {
-        const o = own[i];
-        if (o < 0 || !known[i]) continue;
-        const [x, z] = centerUnit(g, i);
-        const y = Math.max(this.top(s, i), 0) + 0.04;
-        for (const n of neighbors(g, i)) {
-          if (own[n] === o) continue;
-          const [nx, nz] = centerUnit(g, n);
-          const dx = (nx - x) / 2,
-            dz = (nz - z) / 2;
-          const b = add(
-            root,
-            new THREE.BoxGeometry(0.09, 0.05, 0.98),
-            s.civs[o].color,
-            x + dx * 0.9,
-            y,
-            z + dz * 0.9,
-          );
-          b.rotation.y = -Math.atan2(dz, dx);
+        if (mesh) {
+          if (zoom < 26) mesh.geometry.setDrawRange(0, mesh.geometry.userData.atlasCount);
+          this.landGroup.add(mesh);
         }
+        this.chunks.set(id, { revision, key, mesh });
       }
-      this.border = { key: bkey, mesh: bakedMesh(root, false) };
-      if (this.border.mesh) this.landGroup.add(this.border.mesh);
-    }
 
-    // ---- fog: land known but not seen lies under a light mist
-    let fk = 0;
-    for (let i = 0; i < vis.length; i++) if (known[i] && !vis[i]) fk = (fk * 31 + i) | 0;
-    if (`${fk}` !== this.fogKey) {
-      this.fogKey = `${fk}`;
-      if (this.fog) {
-        this.scene.remove(this.fog);
-        this.fog.dispose();
+    // Territory and remembered land depend on simulation changes, never camera movement.
+    if (revision !== this.visibilityRevision) {
+      // ---- borders
+      const bkey = `${s.turn}|${s.cities.map(c => c.civId + ':' + c.hex).join(',')}|${known.reduce((a, v) => a + v, 0)}`;
+      if (bkey !== this.border.key) {
+        if (this.border.mesh) {
+          this.landGroup.remove(this.border.mesh);
+          this.border.mesh.geometry.dispose();
+        }
+        const own = territory(s);
+        const root = new THREE.Group();
+        for (let i = 0; i < g.w * g.h; i++) {
+          const o = own[i];
+          if (o < 0 || !known[i]) continue;
+          const [x, z] = centerUnit(g, i);
+          const y = Math.max(this.top(s, i), 0) + 0.04;
+          for (const n of neighbors(g, i)) {
+            if (own[n] === o) continue;
+            const [nx, nz] = centerUnit(g, n);
+            const dx = (nx - x) / 2,
+              dz = (nz - z) / 2;
+            const b = add(
+              root,
+              new THREE.BoxGeometry(0.09, 0.05, 0.98),
+              s.civs[o].color,
+              x + dx * 0.9,
+              y,
+              z + dz * 0.9,
+            );
+            b.rotation.y = -Math.atan2(dz, dx);
+          }
+        }
+        this.border = { key: bkey, mesh: bakedMesh(root, false) };
+        if (this.border.mesh) this.landGroup.add(this.border.mesh);
       }
-      const list: number[] = [];
-      for (let i = 0; i < vis.length; i++) if (known[i] && !vis[i]) list.push(i);
-      const mist = new THREE.MeshBasicMaterial({
-        color: '#efe7d6',
-        transparent: true,
-        opacity: 0.45,
-        depthWrite: false,
-      });
-      this.fog = new THREE.InstancedMesh(
-        new THREE.CylinderGeometry(1.0, 1.0, 0.02, 6),
-        mist,
-        Math.max(1, list.length),
-      );
-      this.fog.count = list.length;
-      const mtx = new THREE.Matrix4();
-      list.forEach((i, k) => {
-        const [x, z] = centerUnit(g, i);
-        mtx.makeTranslation(x, this.top(s, i) + 0.95, z);
-        this.fog!.setMatrixAt(k, mtx);
-      });
-      this.fog.renderOrder = 2;
-      this.scene.add(this.fog);
-    }
 
+      // ---- fog: land known but not seen lies under a light mist
+      let fk = 0;
+      for (let i = 0; i < vis.length; i++) if (known[i] && !vis[i]) fk = (fk * 31 + i) | 0;
+      if (`${fk}` !== this.fogKey) {
+        this.fogKey = `${fk}`;
+        if (this.fog) {
+          this.scene.remove(this.fog);
+          this.fog.geometry.dispose();
+          const material = this.fog.material;
+          if (!Array.isArray(material)) material.dispose();
+          this.fog.dispose();
+        }
+        const list: number[] = [];
+        for (let i = 0; i < vis.length; i++) if (known[i] && !vis[i]) list.push(i);
+        const mist = new THREE.MeshBasicMaterial({
+          color: '#efe7d6',
+          transparent: true,
+          opacity: 0.38,
+          depthWrite: false,
+        });
+        this.fog = new THREE.InstancedMesh(
+          new THREE.CircleGeometry(1, 6, Math.PI / 6).rotateX(-Math.PI / 2),
+          mist,
+          Math.max(1, list.length),
+        );
+        this.fog.count = list.length;
+        const mtx = new THREE.Matrix4();
+        list.forEach((i, k) => {
+          const [x, z] = centerUnit(g, i);
+          // Lift above foliage along the viewing ray so the veil stays aligned
+          // with the coast and the visible boundary rather than floating north.
+          mtx.makeTranslation(x, this.top(s, i) + 0.95, z + (0.95 * COS) / SIN);
+          this.fog!.setMatrixAt(k, mtx);
+        });
+        this.fog.renderOrder = 2;
+        this.scene.add(this.fog);
+      }
+
+      this.visibilityRevision = revision;
+    }
     // ---- settlements
     // built on demand: those in view first, nearest the centre, a few per frame
     const seen = new Set<number>();
@@ -1222,7 +1444,10 @@ export class World3DRenderer {
       const key = this.unitKey(s, f, big);
       let u = this.units.get(f.id);
       if (!u || u.key !== key) {
-        if (u) this.unitGroup.remove(u.mesh);
+        if (u) {
+          this.unitGroup.remove(u.mesh);
+          if (u.mesh instanceof THREE.Mesh) u.mesh.geometry.dispose();
+        }
         u = { key, mesh: this.buildUnit(s, f, big) };
         this.units.set(f.id, u);
         this.unitGroup.add(u.mesh);
@@ -1239,29 +1464,54 @@ export class World3DRenderer {
       const y =
         Math.max(this.top(s, f.hex), isWater(s.map.terrain[f.hex]) ? -0.1 : 0) +
         (big ? 0.05 : 0.11);
-      u.mesh.position.set(x, y, z);
+      const phase = this.motion.progress(f.id);
+      const underway = phase < 1;
+      const ship = f.kind === 'fleet';
+      // Lean into the move and settle back into a readable display pose.
+      const lift = underway ? Math.sin(Math.PI * phase) : 0;
+      const bearing = Math.atan2(z - hz - off[1], hx + off[0] - x);
+      u.mesh.rotation.y = lift * bearing;
+      const stride = ship ? 0.025 : 0.04 + 0.035 * Math.abs(Math.sin(phase * Math.PI * 3));
+      u.mesh.position.set(x, y + lift * stride, z);
       u.mesh.visible = true;
     }
+    this.motion.prune(shown);
     for (const [id, u] of this.units)
       if (!shown.has(id)) {
+        if (u.mesh instanceof THREE.Mesh) u.mesh.geometry.dispose();
+        this.strengths.delete(id);
         this.unitGroup.remove(u.mesh);
         this.units.delete(id);
       }
 
     // ---- overlays: selection, hover, reach, path, target
+    // Pointing at a new hex should not rebuild the reach discs and selection rings.
+    const hovered = ov.hoverHex ?? -1;
+    this.hover.visible = hovered >= 0;
+    if (hovered >= 0) {
+      const [x, z] = centerUnit(g, hovered);
+      this.hover.position.set(x, Math.max(this.top(s, hovered), 0) + 0.06, z);
+    }
     const okey = JSON.stringify([
       ov.selectedFormation,
       ov.selectedHex,
-      ov.hoverHex,
       ov.target,
       ov.path,
-      [...(ov.reach ?? [])].length,
+      [...(ov.reach ?? [])],
       s.formations.find(f => f.id === ov.selectedFormation)?.hex,
     ]);
     if (okey !== this.overlay.key) {
       this.overlay.key = okey;
       const grp = this.overlay.group;
-      grp.traverse(o => (o as THREE.Mesh).geometry?.dispose());
+      grp.traverse(o => {
+        const mesh = o as THREE.Mesh;
+        mesh.geometry?.dispose();
+        if (
+          mesh.material instanceof THREE.MeshBasicMaterial ||
+          mesh.material instanceof THREE.LineBasicMaterial
+        )
+          mesh.material.dispose();
+      });
       grp.clear();
       const ring = (hex: number, colour: string, r = 0.62, w = 0.035) => {
         const [x, z] = centerUnit(g, hex);
@@ -1276,6 +1526,7 @@ export class World3DRenderer {
         );
         m.rotation.x = Math.PI / 2;
         m.castShadow = false;
+        return m;
       };
       const outline = (hex: number, colour: string, opacity = 1) => {
         const [x, z] = centerUnit(g, hex);
@@ -1306,16 +1557,17 @@ export class World3DRenderer {
         m.renderOrder = 3;
         grp.add(m);
       };
-      for (const h of ov.reach ?? []) cap(h, '#fbf3d2', 0.28);
-      if (ov.hoverHex !== undefined && ov.hoverHex >= 0) outline(ov.hoverHex, '#fffaf0', 0.9);
+      for (const h of ov.reach ?? []) cap(h, '#fbf3d2', 0.18);
       const sel =
         ov.selectedFormation !== undefined
           ? s.formations.find(f => f.id === ov.selectedFormation)
           : undefined;
-      if (sel) ring(sel.hex, '#c79a3e');
-      else if (ov.selectedHex !== undefined && ov.selectedHex >= 0)
+      if (sel) {
+        ring(sel.hex, '#45351c', 0.797, 0.061);
+        ring(sel.hex, '#ffd455', 0.797, 0.044).position.y += 0.028;
+      } else if (ov.selectedHex !== undefined && ov.selectedHex >= 0)
         outline(ov.selectedHex, '#c79a3e');
-      if (ov.target !== undefined && ov.target >= 0) ring(ov.target, '#b23a2a', 0.7, 0.045);
+      if (ov.target !== undefined && ov.target >= 0) ring(ov.target, '#de3523', 0.81, 0.05);
       const path = ov.path ?? sel?.path ?? [];
       let prev = sel?.hex ?? -1;
       path.forEach((h, k) => {
@@ -1355,6 +1607,32 @@ export class World3DRenderer {
     ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     ctx.clearRect(0, 0, this.w, this.h);
     const zoom = this.cam.zoom;
+    // Tiny reflected lights on open water, only when a frame is already needed.
+    // Never wake the renderer just to animate the sea.
+    if (zoom >= 34 && !reducedMotion()) {
+      const time = performance.now() * 0.001;
+      const left = Math.max(0, Math.floor(this.cam.x / SQRT3) - 1);
+      const right = Math.min(g.w, Math.ceil((this.cam.x + this.w / zoom) / SQRT3));
+      const top = Math.max(0, Math.floor(this.cam.y / (1.5 * SIN)) - 1);
+      const bottom = Math.min(g.h, Math.ceil((this.cam.y + this.h / zoom) / (1.5 * SIN)));
+      ctx.fillStyle = '#f2fcdb';
+      for (let r = top; r < bottom; r++)
+        for (let c = left; c < right; c++) {
+          const i = r * g.w + c;
+          if (!vis[i] || !isWater(s.map.terrain[i]) || this.occupied.has(i)) continue;
+          const [x, z] = centerUnit(g, i);
+          const phase = i * 1.83 + time;
+          const [u, v] = this.project(
+            x + 0.35 * Math.sin(phase),
+            this.top(s, i),
+            z + 0.44 * Math.sin(i * 47),
+          );
+          ctx.globalAlpha = 0.23 + 0.21 * Math.cos(phase * 2);
+          ctx.fillRect(u, v, zoom * 0.13, 1);
+          ctx.fillRect(u - zoom * 0.04, v + zoom * 0.035, zoom * 0.075, 1);
+        }
+      ctx.globalAlpha = 1;
+    }
     // settlement banners
     if (zoom >= 14) {
       const fs = Math.max(10, Math.min(15, zoom * 0.26));
@@ -1364,7 +1642,18 @@ export class World3DRenderer {
       for (const c of s.cities) {
         if (!known[c.hex]) continue;
         const [x, z] = centerUnit(g, c.hex);
-        const [sx, sy] = this.project(x, this.top(s, c.hex), z + 0.95);
+        let [sx, sy] = this.project(x, this.top(s, c.hex), z + 0.95);
+        // Keep the badge off the mast of a visible ship moored below the city.
+        // At close range the tag can move sideways and still touch its own hex.
+        if (zoom >= 65) {
+          let shift = 0;
+          for (const fleet of s.formations) {
+            if (fleet.kind !== 'fleet' || !this.units.has(fleet.id)) continue;
+            const [fx, fz] = centerUnit(g, fleet.hex);
+            if (fz - z === 1.5 && Math.abs(fx - x) < 1) shift += Math.sign(x - fx);
+          }
+          sx += Math.sign(shift) * Math.min(42, zoom * 0.46);
+        }
         if (sx < -100 || sy < -40 || sx > this.w + 100 || sy > this.h + 40) continue;
         const text = `${c.name}${c.colony ? ' (colony)' : ''}  ${(c.pop / 1000).toFixed(1)}k${c.siege ? ' ⚔' : ''}`;
         const bs = fs * 1.5; // the badge at the front of the tag

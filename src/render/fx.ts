@@ -120,13 +120,19 @@ export class Motion {
     const tw = this.tweens.get(id);
     if (!tw) return [x, y];
     const k = (t - tw.t0) / tw.dur;
-    if (k >= 1) {
+    if (k >= 1 || reducedMotion()) {
       this.tweens.delete(id);
       return [x, y];
     }
     // ease out: quick start, gentle arrival
     const e = 1 - (1 - k) ** 3;
     return [tw.fromX + (x - tw.fromX) * e, tw.fromY + (y - tw.fromY) * e];
+  }
+
+  /** The renderer can animate a stride without creating a second clock. */
+  progress(id: number) {
+    const tween = this.tweens.get(id);
+    return tween ? Math.min(1, (now() - tween.t0) / tween.dur) : 1;
   }
 
   lastHex(id: number): number | undefined {
@@ -139,7 +145,11 @@ export class Motion {
 
   /** Forget formations that are gone, so their ids do not tween if reused. */
   prune(alive: Set<number>) {
-    for (const id of this.last.keys()) if (!alive.has(id)) this.last.delete(id);
+    for (const id of this.last.keys())
+      if (!alive.has(id)) {
+        this.last.delete(id);
+        this.tweens.delete(id);
+      }
   }
 
   reset() {

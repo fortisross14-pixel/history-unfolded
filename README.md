@@ -190,3 +190,7 @@ npm run check:perf           # map frame times with the CPU slowed 4x
 - `src/render/`: the canvas map renderer and the sprite registry (art in `public/sprites`,
   from the Age of Sail art set; any art pack with the same keys can replace it).
 - `src/ui/`: React screens and panels.
+
+## Art studio
+
+See the [art bible](docs/ART_BIBLE.md), [production and visual tests](docs/ART_PIPELINE.md), [playable coastal scenes](tools/art/SCENES.md), and [asset licensing register](docs/ASSET_LICENSES.md). To use a compatible installed browser instead of downloading Chromium, set `CHROMIUM` to its executable path before running the browser scripts.

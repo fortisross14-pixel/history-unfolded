@@ -6,15 +6,8 @@ import { Delta, GoodIcon, Ico } from './bits.tsx';
 import './declutter-world.css';
 import './r4-missionev.css';
 
-const KIND_ICON: Record<string, string> = {
-  land: '🌾',
-  people: '🏘',
-  court: '👑',
-  trade: '⚖',
-  war: '⚔',
-  faith: '✨',
-  knowledge: '📜',
-};
+import { Folio } from './Folio.tsx';
+import { sound } from './sound.ts';
 
 /** What a number in an effect line is about: its icon, and whether more of it is bad. */
 const RES: Record<string, { icon: string; fb: string; name: string; down?: boolean }> = {
@@ -132,7 +125,7 @@ export function RealmEventDialog({
       >
         <header>
           <h2>
-            <span className="event-icon">{KIND_ICON[ev.kind] ?? '❖'}</span> {ev.title}
+            {ev.title}
             {ev.story && (
               <small title={`${ev.story.name}, chapter ${ev.story.chapter} of ${ev.story.of}`}>
                 {' '}
@@ -144,9 +137,8 @@ export function RealmEventDialog({
             ×
           </button>
         </header>
-        <p className="event-text" title={ev.text}>
-          {firstSentence(ev.text)}
-        </p>
+        <Folio techs={civ.techs} subject={ev.kind} caption={ev.story?.name ?? civ.name} />
+        <p className="event-text">{ev.text}</p>
         <div className="event-choices">
           {ev.choices.map((ch, i) => (
             <button
@@ -155,6 +147,7 @@ export function RealmEventDialog({
               disabled={!!ch.blocked}
               title={ch.blocked ?? ch.effect}
               onClick={() => {
+                sound.decide();
                 report(resolveRealmEvent(game, civ, i));
                 onClose();
               }}

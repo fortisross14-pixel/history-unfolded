@@ -1,0 +1,38 @@
+# Visual audit — the coastal capital
+
+Reference revision fee30be. The original inspection used the existing UI and phone walkthroughs, then staged equivalent atlas scenes on the unchanged production build before comparing the candidate. The existing sprite inventory and rights risks are in [the register](ASSET_LICENSES.md). Retain the leader, emblem, technology, ship and wonder paintings. Their readable contours already work at small sizes.
+
+## Findings in priority order
+
+| Observation in the reference | Impact / implementation cost | Intervention and remaining risk |
+| --- | --- | --- |
+| Small starting island, repeated forest cones, abrupt depth steps in open sea, broad flat fills | High / high | Larger desktop framing, exposed cliffs, blended facet edges, shared waterline, dunes, branching silhouettes and contact colour. Tile shape still visible at cliffs. |
+| Pawn bases dominate people. Different troop designs in one formation share the lead uniform. | High / medium | Smaller enamel rims and sampled equipment groups. Inspect crowding when horses share a city. |
+| Districts read as repeated red marks. Towers and shoreline ships change little with progression. | High / high | Public buildings get central plots. Hall silhouettes, sail plans, hulls, railway sleepers and a warmer or cooler key differentiate the same city. Fine roof detail still disappears at distance. |
+| Neutral menu floats on empty paper. Selected controls and disabled controls look too similar. | High / low | Chart frontispiece, port and wonder art, six engraved map types and dark active state. Phone uses a compact masthead. |
+| Terrain colours on the old minimap obscure both owners and travel corridors | Medium / low | Separate terrain, realm and transport views. Routes show connected road and rail infrastructure, not trade volume. |
+| Event choices, research notices and history use similar boxes | Medium / medium | Local heraldic landscape, discovery strip, Chronicle heading, differentiated procedural cues. Many stories still share a vignette. |
+| Online font requests fail when offline | High / low | Local OFL Latin fonts. Check fallback glyphs when adding languages. |
+
+## Evidence and rejection notes
+
+The independent reviewer rejected pale selected options, a clipped phone title, oversized faction bases and a transient development error screen. Stronger selectors, an explicit phone masthead row, narrower rims and production captures resolved those issues. A second pass increased the height of district landmarks and connected roads into built plots. The review still found nearby units easier to distinguish than small outer buildings. At high zoom the raised riverbanks, sail and city core should read before texture details.
+
+![Start](../tools/art/reference/ancient.png)
+![Coastal capital](../tools/art/reference/classical.png)
+![Industrial capital](../tools/art/reference/industrial.png)
+![Harvest](../tools/art/reference/event.png)
+![Discovery](../tools/art/reference/discovery.png)
+![Chronicle](../tools/art/reference/chronicle.png)
+
+The fixed capture set also covers configuration, faith, dynasties, rankings, wonders and victory. The normal desktop walkthrough covers city management, district placement, equipment and naval design, research, culture, goods, attack preview, battle result and diplomacy. Phone and tablet runs cover touch travel, panels, military tabs, research, end turn and minimap placement. A passing script establishes interaction coverage, not comprehensive visual approval of every age, viewport or state.
+
+The twelve reference thumbnails support comparative tests. Inspect full captures for spelling, small type, fast transitions and artifacts. The later era is staged, so the apparent prosperity does not establish that a campaign can reach those exact buildings on that turn.
+
+## Reproducible checks
+
+The cloud run used Node 24 and system Chromium. All 35 engine scripts completed, with 1,440 output lines marked ok and none marked FAIL. Type checking and the Vite production build passed. Vite still warns about chunks exceeding 500 KB. The desktop, mobile and IndexedDB migration runners passed with local fonts. A separate 390 × 844 test exercised an enlarged-text comet decision in reduced-motion 2D. Both the scene-to-scene comparison and the downsampled reference comparison passed. The additional layer controls and Industrial summary are exercised separately from the pixel threshold. The interactive local review loaded all 24 source images.
+
+The first matched huge-map WebGL benchmark regressed from 12.1 ms mean and 24.2 ms p95 to 20.2 ms mean and 45.1 ms p95. Moving secondary trees and peaks out of the distant range and skipping terrain scans on camera moves was insufficient alone (20.2 / 51.2 ms). Limiting terrain buffer resolution below zoom 14 brought this to 15.2 / 33.7 ms. These are individual cloud runs with different draw counts. Compare only like-for-like renderer, seed, viewport and CPU throttle. The original random-map and fallback 2D timings are excluded.
+
+A trial using unlit terrain and cached sight measured 15.7 / 36.7 ms and was reverted. Keeping the hover outline separate from the selection and reach meshes brought the final run to **11.3 ms mean, 34.2 ms p95 and 79.6 ms maximum** across 140 draws. The reference had 139 draws, 12.1 ms mean, 24.2 ms p95 and 43.0 ms maximum. The mean improved by about 7%, but p95 remained about 41% slower. The performance script reports measurements and does not enforce a threshold. This misses the budget and needs further profiling of slow frames on representative hardware before release. The numbers are CPU draw durations, not presented frame intervals.

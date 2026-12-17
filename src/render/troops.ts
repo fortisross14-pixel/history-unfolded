@@ -100,6 +100,10 @@ function soldier(g: THREE.Object3D, l: Loadout, tunic: string, x: number, z: num
   helmet(f, l.helmet, l.weapon);
   shield(f, l.shield, tunic);
   weapon(f, l, skin);
+  if (l.kit === 'field-medics' || l.kit === 'scouting-gear') {
+    box(f, 0.033, 0.056, 0.061, l.kit === 'field-medics' ? '#eddbbd' : LEATHER, -0.044, 0.128);
+    cyl(f, 0.012, 0.012, 0.072, WOOD, -0.044, 0.171, 0, 5).rotation.x = Math.PI / 2;
+  }
   if (l.kit === 'war-banner') {
     cyl(f, 0.004, 0.004, 0.34, WOOD, -0.03, 0.05, -0.05, 4);
     box(f, 0.07, 0.05, 0.004, tunic, 0.005, 0.32, -0.05);
@@ -391,13 +395,11 @@ export function buildTroops(g: THREE.Object3D, f: Formation, colour: string): vo
   if (f.kind === 'settlers') return settlers(g, colour);
   if (f.kind === 'workers' || f.kind === 'engineers')
     return labourers(g, colour, f.kind === 'engineers');
-  const l = groupCohorts(f)[0]?.loadout;
-  if (!l) return;
-  const mounted = l.mount === 'horse' || l.mount === 'heavy-horse' || l.mount === 'barded-horse';
-  const gun = l.weapon === 'field-gun';
-  const n = Math.min(gun ? 2 : mounted ? 3 : 4, Math.max(1, Math.ceil(f.cohorts.length / 3)));
-  const spread = mounted ? 1.5 : gun ? 1.2 : 1;
-  for (const [i, [x, z]] of RANKS[n - 1].entries()) {
+  const ranks = figureGear(f);
+  for (const [i, l] of ranks.entries()) {
+    const [x, z] = RANKS[ranks.length - 1][i];
+    const mounted = l.mount !== 'foot';
+    const spread = mounted ? 1.5 : l.weapon === 'field-gun' ? 1.2 : 1;
     const skin = SKIN[(f.id + i) % SKIN.length];
     if (l.weapon === 'field-gun') fieldGun(g, colour, x * spread, z * spread, skin);
     else if (mounted) rider(g, l, colour, x * spread, z * spread, skin);
@@ -407,8 +409,24 @@ export function buildTroops(g: THREE.Object3D, f: Formation, colour: string): vo
 
 /** What a formation looks like, for knowing when to rebuild its figures. */
 export function troopLook(f: Formation): string {
-  const l = groupCohorts(f)[0]?.loadout;
-  return l ? `${l.weapon}|${l.shield}|${l.helmet}|${l.armour}|${l.mount}|${l.boots}|${l.kit}` : '';
+  return figureGear(f)
+    .map(l => `${l.weapon}|${l.shield}|${l.helmet}|${l.armour}|${l.mount}|${l.boots}|${l.kit}`)
+    .join(':');
+}
+
+// Give each visible design a rank before repeating the dominant equipment.
+// Keep room for the longest silhouette in a mixed army.
+function figureGear(f: Formation) {
+  const groups = groupCohorts(f);
+  if (!groups.length) return [];
+  if (f.kind === 'fleet') return [groups[0].loadout];
+  const limit = groups.some(g => g.loadout.weapon === 'field-gun')
+    ? 2
+    : groups.some(g => g.loadout.mount !== 'foot')
+      ? 3
+      : 4;
+  const count = Math.min(limit, Math.max(groups.length, Math.ceil(f.cohorts.length / 3)));
+  return Array.from({ length: count }, (_, i) => (groups[i] ?? groups[0]).loadout);
 }
 
 /** A low-poly beast facing +x: a body, head and snout, legs, ears and a tail. */

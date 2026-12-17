@@ -10,7 +10,7 @@ const { chromium } = require('playwright');
 
 const out = process.argv[2] ?? '.';
 const url = process.argv[3] ?? 'http://localhost:4173/';
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
 const errors: string[] = [];
 page.on('pageerror', (e: Error) => errors.push(e.message));

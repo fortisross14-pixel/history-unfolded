@@ -17,6 +17,8 @@
     "check:ai": "node --no-warnings scripts/aicheck.ts"
   },
   "dependencies": {
+    "@fontsource-variable/cinzel": "5.3.1",
+    "@fontsource-variable/eb-garamond": "5.3.1",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "three": "^0.160.0"

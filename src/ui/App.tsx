@@ -16,7 +16,7 @@ export function App() {
     loadAssets().then(setAssets);
   }, []);
 
-  if (!assets) return <div className="loading">Unrolling the map…</div>;
+  if (!assets) return <div className="loading home-loading">Unrolling the map…</div>;
   if (!game) {
     return (
       <Menu

@@ -16,6 +16,7 @@ if (slow > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: slow });
 await page.goto(process.argv[3] ?? 'http://localhost:4173/');
 await page.evaluate(() => localStorage.clear());
 await page.reload();
+await page.click('button:has-text("New game")');
 await page.selectOption('.field:has-text("Map size") select', 'huge');
 await page.click('text=Pangaea');
 await page.fill('input[type=number]', '3');
@@ -38,7 +39,9 @@ console.log(
 );
 await page.mouse.move(640, 400);
 for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 400);
-await page.waitForFunction(() => !(globalThis as any).__map.wantsFrame, undefined, { timeout: 90000 });
+await page.waitForFunction(() => !(globalThis as any).__map.wantsFrame, undefined, {
+  timeout: 90000,
+});
 await page.waitForTimeout(300);
 await page.evaluate(() => ((globalThis as unknown as { __drawMs: number[] }).__drawMs = []));
 for (let i = 0; i < 60; i++) {

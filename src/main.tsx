@@ -7,6 +7,7 @@ import './ui/declutter.css';
 import './ui/r4-style.css';
 import './ui/r4-imperator.css';
 import './ui/atlas.css';
+import './ui/premium.css';
 import { IconSprite } from './ui/icons.tsx';
 import { applySettings } from './ui/settings.ts';
 import { startInstall } from './ui/install.ts';

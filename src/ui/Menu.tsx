@@ -6,7 +6,8 @@ import type { GameSettings, GameState, Level3, MapSize, MapType } from '../engin
 import { deleteGame, importSave, listGames } from './save.ts';
 import { SettingsDialog } from './SettingsDialog.tsx';
 import { InstallButton } from './InstallButton.tsx';
-import { Atlas, MapPlate } from './Atlas.tsx';
+import { MapPlate } from './Atlas.tsx';
+import { HomeScene } from './HomeScene.tsx';
 import { DIFFICULTIES, DIFFICULTY_ORDER, type Difficulty } from '../engine/difficulty.ts';
 import { VICTORY } from '../engine/victory.ts';
 import { SPEED_ORDER, SPEEDS, type Speed } from '../engine/speed.ts';
@@ -43,7 +44,8 @@ export function Menu({
   const [resources, setRes] = useState<Level3>('normal');
   const [mountains, setMtn] = useState<Level3>('normal');
   const [seed, setSeed] = useState<number>(randomSeed());
-  const [step, setStep] = useState<'map' | 'ruler'>('map');
+  const [step, setStep] = useState<'title' | 'map' | 'ruler'>('title');
+  const [showSaves, setShowSaves] = useState(false);
   const [rivals, setRivals] = useState<'historical' | 'fictional'>('historical');
   const [ruler, setRuler] = useState<RulerSetup | null>(null);
   const [games, setGames] = useState(listGames);
@@ -82,8 +84,133 @@ export function Menu({
     </label>
   );
 
+  const startGuided = () => {
+    const r = RULERS[0];
+    onStart({
+      map: {
+        type: 'pangaea',
+        size: 'small',
+        seaLevel: 'normal',
+        climate: 'normal',
+        rainfall: 'normal',
+        resources: 'normal',
+        mountains: 'normal',
+        seed: STARTER_SEED,
+      },
+      civCount: 3,
+      playerName: '',
+      turnLimit: SPEEDS.quick.turns,
+      speed: 'quick',
+      difficulty: 'casual',
+      ruler: { id: r.id, name: r.name, face: r.face, major: r.major, minor: r.minor },
+      rivals: 'historical',
+      starter: true,
+    });
+  };
+
+  if (step === 'title')
+    return (
+      <div className="menu home home-title">
+        <HomeScene />
+        <header className="home-name">
+          <h1>
+            History <span>Unfolded</span>
+          </h1>
+          <p>From the first fire to the age of steam</p>
+        </header>
+        <nav
+          className="home-menu"
+          aria-label="Main menu"
+          onKeyDown={e => {
+            const step = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+            if (!step) return;
+            const all = [...e.currentTarget.querySelectorAll('button')];
+            const at = all.indexOf(document.activeElement as HTMLButtonElement);
+            all[(at + step + all.length) % all.length]?.focus();
+            e.preventDefault();
+          }}
+        >
+          {showSaves && games.length > 0 ? (
+            <>
+              <div className="home-saves">
+                {games.map(g => (
+                  <span key={g.id} className="save-row">
+                    <button onClick={() => onContinue(g.id)}>
+                      {g.civ} · turn {g.turn}
+                    </button>
+                    <button
+                      className="x"
+                      title="Delete this game"
+                      aria-label={`Delete ${g.civ}, turn ${g.turn}`}
+                      onClick={() => {
+                        deleteGame(g.id);
+                        setGames(listGames());
+                      }}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+              <button onClick={() => setShowSaves(false)}>← Back</button>
+            </>
+          ) : (
+            <>
+              {games.length > 0 && (
+                <button className="lead" onClick={() => onContinue(games[0].id)}>
+                  Continue
+                  <small>
+                    {games[0].civ}, turn {games[0].turn}
+                  </small>
+                </button>
+              )}
+              <button className={games.length ? '' : 'lead'} onClick={() => setStep('map')}>
+                New game
+              </button>
+              <button
+                title="A short guided game on a small fixed world: eight chapters that show what each choice changes"
+                onClick={startGuided}
+              >
+                <Emblem k="icon/starter" size={28} /> Starter campaign
+              </button>
+              {games.length > 0 && <button onClick={() => setShowSaves(true)}>Saved games</button>}
+            </>
+          )}
+          {importError && <p className="bad small">{importError}</p>}
+          <div className="home-more">
+            <label className="button-like" title="Load a game saved to a file with Export">
+              Import save
+              <input
+                type="file"
+                accept=".json,application/json"
+                hidden
+                onChange={async e => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!file) return;
+                  try {
+                    const st = importSave(await file.text());
+                    setImportError('');
+                    onImport?.(st);
+                  } catch (err) {
+                    setImportError(
+                      err instanceof Error ? err.message : 'Could not read that file.',
+                    );
+                  }
+                }}
+              />
+            </label>
+            <button onClick={() => setShowSettings(true)}>Settings</button>
+            <InstallButton className="" />
+          </div>
+        </nav>
+        {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} />}
+      </div>
+    );
+
   return (
-    <div className={step === 'map' ? 'menu atlas-menu' : 'menu'}>
+    <div className={step === 'map' ? 'menu home home-setup atlas-menu' : 'menu home home-setup'}>
+      <HomeScene dim />
       {step === 'ruler' ? (
         <div className="menu-card">
           <RulerPicker
@@ -106,236 +233,149 @@ export function Menu({
           />
         </div>
       ) : (
-        <>
-          <Atlas />
-          <div className="menu-card">
-            <div className="atlas-title">
-              <h2>New game</h2>
-              <div className="menu-tools">
-                <label className="button-like" title="Load a game saved to a file with Export">
-                  Import save
-                  <input
-                    type="file"
-                    accept=".json,application/json"
-                    hidden
-                    onChange={async e => {
-                      const file = e.target.files?.[0];
-                      e.target.value = '';
-                      if (!file) return;
-                      try {
-                        const st = importSave(await file.text());
-                        setImportError('');
-                        onImport?.(st);
-                      } catch (err) {
-                        setImportError(
-                          err instanceof Error ? err.message : 'Could not read that file.',
-                        );
-                      }
-                    }}
-                  />
-                </label>
-                <button className="secondary" onClick={() => setShowSettings(true)}>
-                  Settings
-                </button>
-                <InstallButton />
-              </div>
-            </div>
-            {importError && <p className="bad small">{importError}</p>}
-            {showSettings && <SettingsDialog onClose={() => setShowSettings(false)} />}
-            {games.length > 0 && (
-              <div className="saves">
-                <button className="primary wide" onClick={() => onContinue(games[0].id)}>
-                  Continue: {games[0].civ}, turn {games[0].turn}
-                </button>
-                {games.length > 1 && (
-                  <div className="save-list">
-                    {games.slice(1).map(g => (
-                      <span key={g.id} className="save-row">
-                        <button onClick={() => onContinue(g.id)}>
-                          {g.civ} · {g.mapType} · turn {g.turn}
-                        </button>
-                        <button
-                          className="x small"
-                          title="Delete this game"
-                          onClick={() => {
-                            deleteGame(g.id);
-                            setGames(listGames());
-                          }}
-                        >
-                          ×
-                        </button>
-                      </span>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
-            <h2>
-              Difficulty{' '}
-              <InfoButton label={`About ${DIFFICULTIES[difficulty].name}`}>
-                <b>{DIFFICULTIES[difficulty].promise}</b>
-                {DIFFICULTIES[difficulty].notes.map(n => (
-                  <span key={n}>· {n}</span>
-                ))}
-              </InfoButton>
-            </h2>
-            <div className="map-types difficulty" role="radiogroup" aria-label="Difficulty">
-              {DIFFICULTY_ORDER.map(d => (
-                <button
-                  key={d}
-                  role="radio"
-                  aria-checked={difficulty === d}
-                  className={`map-type ${difficulty === d ? 'on' : ''}`}
-                  onClick={() => setDifficulty(d)}
-                  title={DIFFICULTIES[d].promise}
-                >
-                  <b>{DIFFICULTIES[d].name}</b>
-                </button>
-              ))}
-            </div>
-            <fieldset className="victory-toggles">
-              <legend>Victories</legend>
-              <label title="Always on">
-                <input type="checkbox" checked disabled /> Conquest
-              </label>
-              {(['cultural', 'economic', 'diplomatic', 'scientific'] as const).map(k => (
-                <label key={k} title={VICTORY[k].goal}>
-                  <input
-                    type="checkbox"
-                    checked={!noVictory.includes(k)}
-                    onChange={e =>
-                      setNoVictory(v => (e.target.checked ? v.filter(x => x !== k) : [...v, k]))
-                    }
-                  />{' '}
-                  {VICTORY[k].name}
-                </label>
-              ))}
-              <InfoButton label="About victories">
-                {(['cultural', 'economic', 'diplomatic', 'scientific'] as const).map(k => (
-                  <span key={k}>
-                    <b>{VICTORY[k].name}:</b> {VICTORY[k].goal}
-                  </span>
-                ))}
-                <span>Last turn: best score wins.</span>
-              </InfoButton>
-            </fieldset>
-            <h2>Geography</h2>
-            <div className="map-types">
-              {MAP_TYPES.map(t => (
-                <button
-                  key={t.id}
-                  className={`map-type ${type === t.id ? 'on' : ''}`}
-                  onClick={() => setType(t.id)}
-                  aria-pressed={type === t.id}
-                  title={t.note}
-                >
-                  <MapPlate type={t.id} />
-                  <b>{t.name}</b>
-                </button>
-              ))}
-            </div>
-            <div className="fields">
-              {select(
-                'Map size',
-                size,
-                v => {
-                  setSize(v);
-                  setCivs(MAP_SIZES[v].civs);
-                },
-                (Object.keys(MAP_SIZES) as MapSize[]).map(k => ({
-                  v: k,
-                  label: `${k[0].toUpperCase() + k.slice(1)} (${MAP_SIZES[k].w}×${MAP_SIZES[k].h})`,
-                })),
-              )}
-              <label className="field">
-                <span>Peoples</span>
-                <select value={civs} onChange={e => setCivs(Number(e.target.value))}>
-                  {Array.from({ length: MAP_SIZES[size].civs - 1 }, (_, i) => i + 2).map(n => (
-                    <option key={n} value={n}>
-                      {n}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              {select('Sea level', seaLevel, setSea, L3(['Low', 'Normal', 'High']))}
-              {select('Climate', climate, setClimate, L3(['Cold', 'Temperate', 'Hot']))}
-              {select('Rainfall', rainfall, setRain, L3(['Dry', 'Normal', 'Wet']))}
-              {select('Resources', resources, setRes, L3(['Sparse', 'Normal', 'Abundant']))}
-              {select('Mountains', mountains, setMtn, L3(['Few', 'Normal', 'Many']))}
-              <label className="field">
-                <span>Seed</span>
-                <span className="row">
-                  <input
-                    type="number"
-                    value={seed}
-                    onChange={e => setSeed(Number(e.target.value) || 0)}
-                  />
-                  <button onClick={() => setSeed(randomSeed())} title="New random seed">
-                    ↻
-                  </button>
-                </span>
-              </label>
-              <label className="field">
-                <span>Game speed</span>
-                <select
-                  value={speed}
-                  onChange={e => setSpeed(e.target.value as Speed)}
-                  title={SPEEDS[speed].note}
-                >
-                  {SPEED_ORDER.map(k => (
-                    <option key={k} value={k}>
-                      {SPEEDS[k].name} · {SPEEDS[k].turns} turns
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <div className="menu-next">
-              <button className="primary wide" onClick={() => setStep('ruler')}>
-                Choose ruler →
-              </button>
-              <button
-                className="wide"
-                title="A short guided game on a small fixed world: eight chapters that show what each choice changes"
-                onClick={() => {
-                  const r = RULERS[0];
-                  onStart({
-                    map: {
-                      type: 'pangaea',
-                      size: 'small',
-                      seaLevel: 'normal',
-                      climate: 'normal',
-                      rainfall: 'normal',
-                      resources: 'normal',
-                      mountains: 'normal',
-                      seed: STARTER_SEED,
-                    },
-                    civCount: 3,
-                    playerName: '',
-                    turnLimit: SPEEDS.quick.turns,
-                    speed: 'quick',
-                    difficulty: 'casual',
-                    ruler: { id: r.id, name: r.name, face: r.face, major: r.major, minor: r.minor },
-                    rivals: 'historical',
-                    starter: true,
-                  });
-                }}
-              >
-                <Emblem k="icon/starter" size={24} /> Starter campaign
-              </button>
-              <button
-                className="wide"
-                title="Begin now, led by a ruler chosen for you"
-                onClick={() => {
-                  const r = RULERS[Math.abs(seed) % RULERS.length];
-                  begin({ id: r.id, name: r.name, face: r.face, major: r.major, minor: r.minor });
-                }}
-              >
-                Begin
-              </button>
-            </div>
+        <div className="menu-card">
+          <div className="atlas-title">
+            <h2>New game</h2>
+            <button className="secondary back" onClick={() => setStep('title')}>
+              ← Back
+            </button>
           </div>
-        </>
+          <h2>
+            Difficulty{' '}
+            <InfoButton label={`About ${DIFFICULTIES[difficulty].name}`}>
+              <b>{DIFFICULTIES[difficulty].promise}</b>
+              {DIFFICULTIES[difficulty].notes.map(n => (
+                <span key={n}>· {n}</span>
+              ))}
+            </InfoButton>
+          </h2>
+          <div className="map-types difficulty" role="radiogroup" aria-label="Difficulty">
+            {DIFFICULTY_ORDER.map(d => (
+              <button
+                key={d}
+                role="radio"
+                aria-checked={difficulty === d}
+                className={`map-type ${difficulty === d ? 'on' : ''}`}
+                onClick={() => setDifficulty(d)}
+                title={DIFFICULTIES[d].promise}
+              >
+                <b>{DIFFICULTIES[d].name}</b>
+              </button>
+            ))}
+          </div>
+          <fieldset className="victory-toggles">
+            <legend>Victories</legend>
+            <label title="Always on">
+              <input type="checkbox" checked disabled /> Conquest
+            </label>
+            {(['cultural', 'economic', 'diplomatic', 'scientific'] as const).map(k => (
+              <label key={k} title={VICTORY[k].goal}>
+                <input
+                  type="checkbox"
+                  checked={!noVictory.includes(k)}
+                  onChange={e =>
+                    setNoVictory(v => (e.target.checked ? v.filter(x => x !== k) : [...v, k]))
+                  }
+                />{' '}
+                {VICTORY[k].name}
+              </label>
+            ))}
+            <InfoButton label="About victories">
+              {(['cultural', 'economic', 'diplomatic', 'scientific'] as const).map(k => (
+                <span key={k}>
+                  <b>{VICTORY[k].name}:</b> {VICTORY[k].goal}
+                </span>
+              ))}
+              <span>Last turn: best score wins.</span>
+            </InfoButton>
+          </fieldset>
+          <h2>Geography</h2>
+          <div className="map-types">
+            {MAP_TYPES.map(t => (
+              <button
+                key={t.id}
+                className={`map-type ${type === t.id ? 'on' : ''}`}
+                onClick={() => setType(t.id)}
+                aria-pressed={type === t.id}
+                title={t.note}
+              >
+                <MapPlate type={t.id} />
+                <b>{t.name}</b>
+              </button>
+            ))}
+          </div>
+          <div className="fields">
+            {select(
+              'Map size',
+              size,
+              v => {
+                setSize(v);
+                setCivs(MAP_SIZES[v].civs);
+              },
+              (Object.keys(MAP_SIZES) as MapSize[]).map(k => ({
+                v: k,
+                label: `${k[0].toUpperCase() + k.slice(1)} (${MAP_SIZES[k].w}×${MAP_SIZES[k].h})`,
+              })),
+            )}
+            <label className="field">
+              <span>Peoples</span>
+              <select value={civs} onChange={e => setCivs(Number(e.target.value))}>
+                {Array.from({ length: MAP_SIZES[size].civs - 1 }, (_, i) => i + 2).map(n => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {select('Sea level', seaLevel, setSea, L3(['Low', 'Normal', 'High']))}
+            {select('Climate', climate, setClimate, L3(['Cold', 'Temperate', 'Hot']))}
+            {select('Rainfall', rainfall, setRain, L3(['Dry', 'Normal', 'Wet']))}
+            {select('Resources', resources, setRes, L3(['Sparse', 'Normal', 'Abundant']))}
+            {select('Mountains', mountains, setMtn, L3(['Few', 'Normal', 'Many']))}
+            <label className="field">
+              <span>Seed</span>
+              <span className="row">
+                <input
+                  type="number"
+                  value={seed}
+                  onChange={e => setSeed(Number(e.target.value) || 0)}
+                />
+                <button onClick={() => setSeed(randomSeed())} title="New random seed">
+                  ↻
+                </button>
+              </span>
+            </label>
+            <label className="field">
+              <span>Game speed</span>
+              <select
+                value={speed}
+                onChange={e => setSpeed(e.target.value as Speed)}
+                title={SPEEDS[speed].note}
+              >
+                {SPEED_ORDER.map(k => (
+                  <option key={k} value={k}>
+                    {SPEEDS[k].name} · {SPEEDS[k].turns} turns
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+          <div className="menu-next">
+            <button className="primary wide" onClick={() => setStep('ruler')}>
+              Choose ruler →
+            </button>
+            <button
+              className="wide"
+              title="Begin now, led by a ruler chosen for you"
+              onClick={() => {
+                const r = RULERS[Math.abs(seed) % RULERS.length];
+                begin({ id: r.id, name: r.name, face: r.face, major: r.major, minor: r.minor });
+              }}
+            >
+              Begin
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -351,6 +351,14 @@ writeFileSync(
         file: 'r9-2b-realm.jpg',
         cells: sheets[1].cells.map(c => (BETTER.includes(c[0]) ? c : [null, ''])),
       },
+      // the wedding and the banker again, in older dress than the first sheet gave them
+      {
+        ...sheets[2],
+        file: 'r9-3b-scenes.jpg',
+        cols: 2,
+        rows: 1,
+        cells: sheets[2].cells.filter(c => c[0] === 'scene/wedding' || c[0] === 'scene/banker'),
+      },
     ].map(s => ({
       file: s.file,
       cols: s.cols,

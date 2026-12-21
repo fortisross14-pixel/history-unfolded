@@ -1,0 +1,318 @@
+/* The finish over every window: one binding colour per book, a gilt edge, depth on cards, and a
+   short, consistent set of motions. Loaded last. Transform and opacity only while moving; all of
+   it still with .hu-calm (the player's setting) or the system's reduced motion. */
+:root {
+  /* enamel: the atlas teal, deeper than before, with a lit upper edge */
+  --bt-teal: linear-gradient(180deg, #2f7276 0%, #1d5358 48%, #143e47 100%);
+  --bt-teal-hover: linear-gradient(180deg, #3c878a 0%, #26656a 48%, #1a4c56 100%);
+  --bt-teal-down: linear-gradient(180deg, #113640 0%, #19484f 60%, #205a60 100%);
+  --bt-teal-edge: #a8823c;
+  --pm-ease: cubic-bezier(0.2, 0.8, 0.3, 1);
+  --pm-lift: 0 1px 2px rgba(60, 38, 12, 0.16), 0 3px 8px rgba(60, 38, 12, 0.1);
+  --pm-lift-hi: 0 2px 4px rgba(60, 38, 12, 0.18), 0 10px 22px rgba(60, 38, 12, 0.2);
+  scrollbar-color: #b08d4f transparent;
+}
+
+/* ---------------------------------------------------------------- the first moment */
+.loading.home-loading {
+  color: #f3d796;
+  font: 500 22px/1.4 var(--iv-display);
+  letter-spacing: 0.08em;
+  background: radial-gradient(90% 90% at 50% 45%, #1f5660, #0b2a31);
+}
+
+/* ---------------------------------------------------------------- windows */
+.modal-back {
+  background: radial-gradient(115% 95% at 50% 42%, rgba(10, 26, 30, 0.34), rgba(5, 14, 17, 0.7));
+}
+@media (min-width: 900px) {
+  .modal-back {
+    backdrop-filter: blur(4px) saturate(0.85);
+  }
+}
+/* a gilt fillet outside the page, then a deep soft shadow */
+:root .modal-back > .modal,
+:root .menu.home-setup > .menu-card {
+  box-shadow:
+    0 0 0 1px #3a2509,
+    0 0 0 3px #c79f4e,
+    0 0 0 4px #f0d690,
+    0 0 0 5px #3a2509,
+    0 10px 24px rgba(4, 12, 14, 0.4),
+    0 34px 80px rgba(4, 12, 14, 0.55);
+}
+.modal-back > .modal {
+  animation: pm-open 0.26s var(--pm-ease);
+}
+/* a battle and a founding play out on the map first; their window follows */
+.modal-back.after-fx {
+  animation: hu-fade 0.25s 0.6s ease-out backwards;
+}
+.modal-back.after-fx > .modal {
+  animation-delay: 0.6s;
+  animation-fill-mode: backwards;
+}
+@keyframes pm-open {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.975);
+  }
+}
+/* from one window to the next: the frame stays, only the page changes */
+.hu-swap .modal-back:not(.after-fx),
+.hu-swap .modal-back:not(.after-fx) > .modal {
+  animation: none;
+}
+.hu-swap .modal-back:not(.after-fx) > .modal > :not(header) {
+  animation: pm-page 0.18s ease-out;
+}
+@keyframes pm-page {
+  from {
+    opacity: 0.25;
+  }
+}
+/* the band takes the book's own colour and a light from above; its tabs are cut from the same hide */
+.modal {
+  --binding: #6b1e19;
+}
+:root[class] .modal:not(.battle) > header,
+:root .modal:not(.battle) > header {
+  background:
+    radial-gradient(70% 130% at 22% -20%, rgba(255, 236, 196, 0.26), transparent 62%),
+    linear-gradient(180deg, transparent 55%, rgba(0, 0, 0, 0.3)),
+    var(--im-art-leather, none) center / 384px repeat,
+    var(--binding);
+  background-blend-mode: normal, normal, soft-light, normal;
+}
+.modal > header > .hub-tabs button,
+.modal > header > .hub-tabs button:hover {
+  border-color: rgba(0, 0, 0, 0.45);
+  background:
+    linear-gradient(180deg, rgba(255, 240, 210, 0.16), transparent 55%), rgba(0, 0, 0, 0.34);
+}
+.modal > header > .hub-tabs button:hover:not(.on) {
+  background:
+    linear-gradient(180deg, rgba(255, 240, 210, 0.28), transparent 60%), rgba(0, 0, 0, 0.22);
+}
+/* ---------------------------------------------------------------- cards */
+.modal :is(.tech-card, .mission-card, .path-card, .tome-card, .tome-pick-card, .policy, .vic-row),
+.menu-card .rp-card {
+  box-shadow: var(--pm-lift);
+}
+.modal :is(.policy) {
+  background: linear-gradient(180deg, rgba(255, 253, 246, 0.85), rgba(255, 250, 238, 0.35));
+}
+.modal .policy-lever button:not(.on) {
+  background: linear-gradient(180deg, #fffdf7, #f7eedb);
+  border-color: #d3b985;
+}
+.modal .policy-lever button.on,
+.modal .setting-opts button.on {
+  box-shadow:
+    inset 0 0 0 1px #0c2d34,
+    inset 0 0 0 2px rgba(231, 193, 123, 0.85),
+    inset 0 8px 14px rgba(255, 255, 255, 0.07),
+    0 2px 5px rgba(20, 40, 44, 0.35) !important;
+}
+@media (hover: hover) {
+  :is(.modal, .menu-card)
+    :is(
+      button.tech-card,
+      .tech-card.can,
+      .mission-card,
+      button.path-card,
+      .tome-pick-card,
+      .map-type,
+      .policy-lever button
+    ) {
+    transition:
+      transform 0.16s var(--pm-ease),
+      box-shadow 0.16s ease;
+  }
+  :is(.modal, .menu-card)
+    :is(
+      button.tech-card,
+      .tech-card.can,
+      button.path-card,
+      .tome-pick-card,
+      .map-type,
+      .policy-lever button:not(.on)
+    ):hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow:
+      0 0 0 1px #c79f4e,
+      var(--pm-lift-hi);
+  }
+}
+
+/* ---------------------------------------------------------------- buttons */
+button.primary,
+.home-menu button {
+  position: relative;
+  overflow: hidden;
+}
+button.primary::before,
+.home-menu button::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 246, 214, 0.4) 50%, transparent);
+  transform: translateX(-130%);
+}
+@media (hover: hover) {
+  button.primary:hover:not(:disabled)::before,
+  .home-menu button:hover::before {
+    transform: translateX(330%);
+    transition: transform 0.65s ease-out;
+  }
+}
+button:not(:disabled, .hex-hit):active {
+  transform: scale(0.98);
+}
+button:focus-visible {
+  outline-color: #c0702c;
+}
+
+/* everything is done: the end-turn medal breathes, once every few seconds */
+.turn-box button.end-turn.ready {
+  animation: pm-ready 2.8s ease-in-out infinite;
+}
+@keyframes pm-ready {
+  50% {
+    filter: brightness(1.16) drop-shadow(0 0 9px rgba(255, 214, 120, 0.85));
+  }
+}
+
+/* ---------------------------------------------------------------- notes */
+.toasts > :is(.toast, button.toast) {
+  border: 1px solid #c79f4e !important;
+  border-left: 5px solid #1d5358 !important;
+  border-radius: 5px;
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 252, 240, 0.8),
+    0 10px 26px rgba(10, 20, 22, 0.36);
+}
+.toasts > .toast.bad {
+  border-left-color: #a2402f !important;
+}
+
+/* ---------------------------------------------------------------- great moments */
+.turn-banner.hu-banner:has(.milestone) {
+  background: none;
+  overflow: visible;
+  border: 0;
+  box-shadow: none;
+}
+.turn-banner .milestone {
+  position: relative;
+  overflow: hidden;
+  gap: 18px;
+  padding: 14px 34px 14px 20px;
+  background: linear-gradient(90deg, #0d3038, #1c525b 45%, #0d3038);
+  border-block: 0;
+  border-radius: 6px;
+  box-shadow:
+    0 0 0 1px #3a2509,
+    0 0 0 3px #c79f4e,
+    0 0 0 4px #f0d690,
+    0 18px 50px rgba(4, 12, 14, 0.55);
+}
+.turn-banner .milestone::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 34%;
+  background: linear-gradient(100deg, transparent, rgba(255, 244, 205, 0.42) 50%, transparent);
+  transform: translateX(-130%);
+  animation: pm-sweep 1.1s 0.3s ease-in-out forwards;
+}
+.turn-banner .milestone strong {
+  font-size: 24px;
+}
+.turn-banner .milestone-art {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  flex: none;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 32%, #fffaf0, #e6d2a2);
+  box-shadow:
+    0 0 0 2px #c79f4e,
+    0 0 0 3px #3a2509;
+}
+.turn-banner .milestone.grand {
+  padding: 22px 56px 22px 34px;
+}
+.turn-banner .milestone.grand strong {
+  font-size: clamp(24px, 3.4vw, 40px);
+  letter-spacing: 0.05em;
+  color: #fbe3a6;
+}
+.turn-banner .milestone.grand small {
+  font-size: 15px;
+}
+.turn-banner .milestone.grand .milestone-art {
+  width: 92px;
+  height: 92px;
+}
+.turn-banner .milestone.grand img {
+  width: 68px;
+  height: 68px;
+}
+/* rays behind the medal, turning slowly */
+.turn-banner .milestone.grand .milestone-art::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -130px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(rgba(255, 221, 140, 0.3) 0 7deg, transparent 7deg 20deg);
+  mask-image: radial-gradient(closest-side, #000 25%, transparent);
+  animation: pm-rays 12s linear infinite;
+}
+.turn-banner .milestone.grand .milestone-art {
+  z-index: 0;
+  isolation: isolate;
+}
+.turn-banner .milestone > div {
+  position: relative;
+  z-index: 1;
+}
+@keyframes pm-sweep {
+  to {
+    transform: translateX(420%);
+  }
+}
+@keyframes pm-rays {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+/* ---------------------------------------------------------------- calm */
+.hu-calm {
+  & .modal-back,
+  & .modal-back > .modal,
+  & .modal-back > .modal > *,
+  & .turn-box button.end-turn.ready,
+  & .milestone::after,
+  & .milestone-art::before {
+    animation: none !important;
+  }
+  & button::before,
+  & button.primary:hover::before {
+    transition: none !important;
+    transform: translateX(-130%) !important;
+  }
+  &
+    :is(.tech-card, .path-card, .tome-pick-card, .map-type, .policy-lever button, button):is(
+      :hover,
+      :active
+    ) {
+    transform: none !important;
+  }
+}

@@ -24,6 +24,8 @@ await page.goto(url);
 await page.evaluate(() => localStorage.clear());
 await page.reload();
 await page.screenshot({ path: `${out}/m1-menu.png` });
+await page.tap('button:has-text("New game")');
+await page.screenshot({ path: `${out}/m1-setup.png` });
 await page.tap('button:has-text("Begin")');
 await page.waitForTimeout(600);
 await page.screenshot({ path: `${out}/m2-start.png` });
@@ -127,6 +129,7 @@ tp.on('pageerror', (e: Error) => errors.push(e.message));
 await tp.goto(url);
 await tp.evaluate(() => localStorage.clear());
 await tp.reload();
+await tp.tap('button:has-text("New game")');
 await tp.tap('button:has-text("Begin")');
 await tp.waitForTimeout(600);
 const oneRow = await tp.evaluate(() => {

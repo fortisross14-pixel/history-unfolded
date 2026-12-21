@@ -47,8 +47,10 @@ const hexPoint = (hex: number) =>
 await page.goto(url);
 await page.evaluate(() => localStorage.clear());
 await page.reload();
-await page.waitForSelector('.menu-card');
+await page.waitForSelector('.home-menu');
 await page.screenshot({ path: `${out}/1-menu.png` });
+await page.click('button:has-text("New game")');
+await page.waitForSelector('.menu-card');
 await page.click('text=Pangaea');
 await page.fill('input[type=number]', '7');
 await page.click('button:has-text("Begin")');

@@ -90,7 +90,7 @@ export function BattleDialog({
     </div>
   );
   return (
-    <div className="modal-back" onClick={onClose}>
+    <div className="modal-back after-fx" onClick={onClose}>
       <div className={`modal battle battle-${mood}`} onClick={e => e.stopPropagation()}>
         <header>
           <h2 className="battle-ribbon">

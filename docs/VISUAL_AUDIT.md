@@ -49,4 +49,18 @@ A trial using unlit terrain and cached sight measured 15.7 / 36.7 ms and was rev
 
 **Pictures.** All four sheets of `art/R9-SHEETS.md` (184 pictures) are drawn, cut and in the game. Two pictures of sheet 2 come from its second drawing. The first cut was rejected: JPG specks shrank some pictures and pale paint turned clear, so `cut_icon_sheets.py` gained a cleaner lift for these sheets.
 
-**Provisional.** Two scenes wear clothes too modern for early ages: the wedding and the banker. The twelve reference plates were refreshed from the final build.
+## Round 10: title screen, icon and finish (21 Dec 2026)
+
+**Title screen.** One painting fills the window, with the title as real text over its sky and a single menu over its quiet side. Setup sits one step behind it. Phones held upright get an upright crop of the same painting. The fire, its sparks, the sun on the sea and the birds are pinned to places in the painting. They only decorate, and stop with reduced motion.
+
+**Icon.** Five sizes from one picture. The maskable one is drawn smaller so a round crop clears the scroll.
+
+**Windows.** Each book keeps one binding colour, so tabs no longer show oxblood on blue, green or purple. All windows share a gilt edge, cards have depth, and the enamel is the atlas teal. Moving between realm screens swaps the page without reopening the window.
+
+**Effects.** Battles throw sparks and dust; captures, new settlements and finished buildings throw gold (`drawBurst` in `src/render/fx.ts`, shared by the 3D and flat maps). A battle or founding plays for 0.6 s before its window fades in. A new age or wonder gets a large plaque with turning rays. End turn glows when nothing is left to do.
+
+**Rejected and fixed in review.** A subtitle over the chimneys; birds across the subtitle on tablets; gold that vanished on bright grass; an old ribbon ghosting behind plaques; windows that hid the effect they followed.
+
+**Resolved.** The wedding and the banker now wear older dress.
+
+**Not measured.** Battery use of the title screen, and frame rate on a real phone.

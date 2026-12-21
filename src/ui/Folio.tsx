@@ -108,8 +108,12 @@ export function milestone(lines: string[]) {
 export function Milestone({ entry }: { entry: NonNullable<ReturnType<typeof milestone>> }) {
   const art = artUrl(entry.art);
   return (
-    <div className="milestone">
-      {art && <img src={art} alt="" />}
+    <div className={entry.label === 'Research complete' ? 'milestone' : 'milestone grand'}>
+      {art && (
+        <span className="milestone-art">
+          <img src={art} alt="" />
+        </span>
+      )}
       <div>
         <small>{entry.label}</small>
         <strong>{entry.name}</strong>

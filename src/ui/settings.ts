@@ -2,7 +2,7 @@
  * Player settings, kept per browser: interface and text size, animation speed, reduced motion,
  * effects volume and how often the game saves itself. Applied at once and on every start.
  */
-import { setMotion } from '../render/fx.ts';
+import { reducedMotion, setMotion } from '../render/fx.ts';
 import { setAmbienceVolume, setMusicVolume, setVolume } from './sound.ts';
 
 export interface Settings {
@@ -69,6 +69,8 @@ export function applySettings(s: Settings = loadSettings()) {
     root.setProperty('--text-scale', String(s.textScale));
   }
   setMotion({ speed: s.animSpeed, reduced: s.reducedMotion });
+  if (typeof document !== 'undefined')
+    document.documentElement.classList.toggle('hu-calm', reducedMotion());
   setVolume(s.effects);
   setMusicVolume(s.music);
   setAmbienceVolume(s.ambience);

@@ -209,9 +209,10 @@ try {
     }
   };
   await p.goto(url);
+  await shot('menu');
+  await p.click('button:has-text("New game")');
   await p.click('text=Pangaea');
   await p.fill('input[type=number]', '3');
-  await shot('menu');
   await p.click('button:has-text("Begin")');
   await p.waitForFunction(() => window.__hu && window.__map);
   assert(await p.evaluate(() => !!window.__map.renderer), '3D renderer required');

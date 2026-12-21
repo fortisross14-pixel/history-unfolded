@@ -67,6 +67,7 @@ const clearAll = () =>
 await page.goto(URL);
 await clearAll();
 await page.reload();
+await page.click('button:has-text("New game")');
 await page.click('button:has-text("Begin")');
 await page.waitForTimeout(500);
 // end a turn: the autosave writes it

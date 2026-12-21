@@ -278,6 +278,12 @@ export function Game({
   useEffect(() => {
     document.documentElement.classList.toggle('hu-calm', calm);
   }, [calm]);
+  // going from one window straight to another swaps the page instead of opening a new window
+  const hadDialog = useRef(false);
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle('hu-swap', hadDialog.current && !!dialog);
+    hadDialog.current = !!dialog;
+  }, [dialog]);
   const [sheetOpen, setSheetOpen] = useState(true);
   const topRef = useRef<HTMLElement>(null);
   const sideRef = useRef<HTMLElement>(null);
@@ -708,6 +714,11 @@ export function Game({
     if (entry) sound.fanfare(entry.label === 'Research complete');
     else if (events.some(e => e.endsWith(' finished.'))) sound.build();
     else sound.turn();
+    // gold over each of your towns that finished something (the turn's news says which)
+    for (const e of events.filter(e => e.endsWith(' finished.')).slice(0, 4)) {
+      const c = game.cities.find(c => c.civId === me.id && e.startsWith(c.name + ':'));
+      if (c) fx.burst(c.hex, 'gold', 0.35);
+    }
     const every = settings().autosave;
     if (every && game.turn % every === 0) {
       const saved = saveGame(game);
@@ -758,6 +769,7 @@ export function Game({
         const a = r.report.attacker,
           d = r.report.defender;
         fx.flash(hex, '#ffe3a3');
+        fx.burst(hex, 'clash', Math.min(1, (a.lost + d.lost) / 600));
         if (d.lost) fx.float(hex, `−${d.lost}`, d.broke ? '#ffd166' : '#ff9b85');
         if (a.lost) fx.float(from, `−${a.lost}`, a.broke ? '#ffd166' : '#ff9b85');
         fx.shake(0.35 + Math.min(0.45, (a.lost + d.lost) / 900));
@@ -770,6 +782,7 @@ export function Game({
         );
         if (game.cities.some(c => c.hex === hex && c.civId === me.id)) {
           fx.float(hex, '★', '#ffe08a', 0.45);
+          fx.burst(hex, 'gold', 1);
           setTimeout(() => sound.capture(), 350);
         }
       }
@@ -1543,6 +1556,8 @@ export function Game({
               const r = report(foundCity(game, selF.id));
               const c = r.ok ? cityAt(game, hex) : undefined;
               if (c) {
+                fx.burst(hex, 'gold', 0.8);
+                sound.capture();
                 // a new settlement is named first
                 setSel({ kind: 'city', id: c.id });
                 setDialog({ kind: 'name-city', cityId: c.id });
@@ -1777,7 +1792,7 @@ export function Game({
           {todos.length ? nextLabel(todos, lastTodo.current, sel) : 'All done'}
         </button>
         <button
-          className={`end-turn ${endLocked ? 'locked' : ''}`}
+          className={`end-turn ${endLocked ? 'locked' : todos.length || busy ? '' : 'ready'}`}
           onClick={doEndTurn}
           disabled={busy || endLocked}
           aria-busy={endLocked}
@@ -2191,7 +2206,7 @@ export function Game({
 function NameCity({ suggested, onDone }: { suggested: string; onDone: (n: string) => void }) {
   const [name, setName] = useState(suggested);
   return (
-    <div className="modal-back" onClick={() => onDone(name)}>
+    <div className="modal-back after-fx" onClick={() => onDone(name)}>
       <div
         className="modal name-city"
         role="dialog"

@@ -2,13 +2,21 @@
  * History Unfolded offline cache. Pages load from the network when there is one (so updates
  * arrive), falling back to the last copy; built files, art and fonts come from the cache first.
  */
-const CACHE = 'hu-v1';
+const CACHE = 'hu-v2';
 
 self.addEventListener('install', e => {
   e.waitUntil(
     caches
       .open(CACHE)
-      .then(c => c.addAll(['./', './manifest.webmanifest', './icons/icon-192.png']))
+      .then(c =>
+        c.addAll([
+          './',
+          './manifest.webmanifest',
+          './icons/icon-192.png',
+          './sprites/home/valley.webp',
+          './sprites/home/valley-tall.webp',
+        ]),
+      )
       .then(() => self.skipWaiting()),
   );
 });

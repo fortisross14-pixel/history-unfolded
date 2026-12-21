@@ -3061,8 +3061,8 @@
  },
  "scene/banker": {
   "path": "art/scene/banker.webp",
-  "w": 253,
-  "h": 188
+  "w": 320,
+  "h": 249
  },
  "scene/beast-hunt": {
   "path": "art/scene/beast-hunt.webp",
@@ -3291,8 +3291,8 @@
  },
  "scene/wedding": {
   "path": "art/scene/wedding.webp",
-  "w": 257,
-  "h": 241
+  "w": 320,
+  "h": 288
  },
  "settlement/city": {
   "path": "art/settlement/city.webp",

@@ -26,6 +26,7 @@ try {
     );
   });
   await page.goto(url);
+  await page.tap('button:has-text("New game")');
   await page.tap('text=Pangaea');
   await page.fill('input[type=number]', '3');
   await page.evaluate(() => document.fonts.ready.then(() => true));

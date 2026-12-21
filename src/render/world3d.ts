@@ -56,7 +56,7 @@ import {
 import { quadruped, rod, tube } from './kit.ts';
 import { wondersIn } from '../engine/wonders.ts';
 import { industryStatus } from '../engine/economy.ts';
-import { fx, Motion, reducedMotion } from './fx.ts';
+import { drawBurst, fx, Motion, reducedMotion } from './fx.ts';
 import { buildBeasts, buildTroops, troopLook } from './troops.ts';
 import type { Insets, Overlay } from './mapRenderer.ts';
 
@@ -1881,6 +1881,12 @@ export class World3DRenderer {
       ctx.fill();
       ctx.globalAlpha = 1;
     }
+    for (const b of fx.bursts) {
+      if (!vis[b.hex]) continue;
+      const [x, z] = centerUnit(g, b.hex);
+      const [sx, sy] = this.project(x, this.top(s, b.hex), z);
+      drawBurst(ctx, b, sx, sy, zoom, SIN);
+    }
     for (const f of fx.floats) {
       if (!vis[f.hex]) continue;
       const [x, z] = centerUnit(g, f.hex);
@@ -1890,7 +1896,7 @@ export class World3DRenderer {
       const scale =
         k < 0.12 ? 0.6 + (k / 0.12) * 0.5 : k < 0.25 ? 1.1 - ((k - 0.12) / 0.13) * 0.1 : 1;
       ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
-      ctx.font = `bold ${18 * scale}px Georgia, serif`;
+      ctx.font = `700 ${20 * scale}px Cinzel, Georgia, serif`;
       ctx.textAlign = 'center';
       ctx.lineWidth = 4;
       ctx.strokeStyle = 'rgba(30,18,8,0.85)';

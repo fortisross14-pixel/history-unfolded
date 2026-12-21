@@ -3,7 +3,7 @@
  * washes, ink coastlines and rivers, terrain symbols, deposits, borders, fog, cities, formations.
  */
 import { GOODS, DEPOSITS } from '../data/goods.ts';
-import { fx, Motion, reducedMotion } from './fx.ts';
+import { drawBurst, fx, Motion, reducedMotion } from './fx.ts';
 import { TERRAIN, isWater } from '../data/terrain.ts';
 import { depositVisible, pathTurns, territory, visibleHexes } from '../engine/game.ts';
 import {
@@ -284,6 +284,11 @@ export class MapRenderer {
       ctx.fill();
       ctx.globalAlpha = 1;
     }
+    for (const b of fx.bursts) {
+      if (!vis[b.hex]) continue;
+      const [x, y] = centerUnit(g, b.hex);
+      drawBurst(ctx, b, x * R, y * R, R, 1);
+    }
     for (const f of fx.floats) {
       if (!vis[f.hex]) continue;
       const x = centerUnit(g, f.hex)[0] * R,
@@ -294,7 +299,7 @@ export class MapRenderer {
       const scale =
         k < 0.12 ? 0.6 + (k / 0.12) * 0.5 : k < 0.25 ? 1.1 - ((k - 0.12) / 0.13) * 0.1 : 1;
       ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1;
-      ctx.font = `bold ${R * 0.42 * scale}px Georgia, serif`;
+      ctx.font = `700 ${R * 0.44 * scale}px Cinzel, Georgia, serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.lineWidth = 4;

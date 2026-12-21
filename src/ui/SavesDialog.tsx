@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { GameState } from '../engine/types.ts';
 import { downloadText } from './download.ts';
 import { InfoButton } from './bits.tsx';
-import { exportSave, loadSave, saveGame, savesOf } from './save.ts';
+import { deleteSave, exportSave, loadSave, MAX_NAMED, saveGame, savesOf } from './save.ts';
 
 /** Save now, under a name, or to a file; load an earlier save of this game. */
 export function SavesDialog({
@@ -42,7 +42,12 @@ export function SavesDialog({
             className="primary"
             onClick={() => {
               const r = saveGame(game, true);
-              report(r.ok, r.ok ? 'Saved.' : `Could not save: ${r.reason}.`);
+              if (!r.ok) report(false, `Could not save: ${r.reason}.`);
+              // "Saved" is said once the browser has really stored it
+              else
+                void r.done.then(d =>
+                  report(d.ok, d.ok ? 'Saved.' : `Could not save: ${d.reason}.`),
+                );
               setV(v => v + 1);
             }}
           >
@@ -72,7 +77,12 @@ export function SavesDialog({
             disabled={!name.trim()}
             onClick={() => {
               const r = saveGame(game, true, name);
-              report(r.ok, r.ok ? `Saved as “${name.trim()}”.` : `Could not save: ${r.reason}.`);
+              const label = name.trim();
+              if (!r.ok) report(false, `Could not save: ${r.reason}.`);
+              else
+                void r.done.then(d =>
+                  report(d.ok, d.ok ? `Saved as “${label}”.` : `Could not save: ${d.reason}.`),
+                );
               setName('');
               setV(v => v + 1);
             }}
@@ -84,7 +94,7 @@ export function SavesDialog({
           This game’s saves{' '}
           <InfoButton label="About saves">
             <span>Autosaves: last three turns.</span>
-            <span>Named saves: up to five a game.</span>
+            <span>Named saves: up to {MAX_NAMED} a game. None is removed unless you delete it.</span>
           </InfoButton>
         </h3>
         <ul className="save-entries">
@@ -104,6 +114,19 @@ export function SavesDialog({
               >
                 Load
               </button>
+              {e.name && (
+                <button
+                  className="small"
+                  aria-label={`Delete the save ${e.name}`}
+                  title="Delete this save"
+                  onClick={() => {
+                    deleteSave(game, e.key);
+                    setV(v => v + 1);
+                  }}
+                >
+                  ×
+                </button>
+              )}
             </li>
           ))}
           {!saves.length && <li className="muted">None yet.</li>}

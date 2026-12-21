@@ -3538,3 +3538,30 @@ input.rename {
 .topbar.menu-open {
   z-index: 40;
 }
+
+/* while the world takes its turn nothing can be ordered; the screen itself stays alive */
+.busy-shield {
+  position: fixed;
+  inset: 0;
+  z-index: 1900;
+  cursor: progress;
+  touch-action: none;
+}
+.busy {
+  z-index: 1901;
+  max-width: 86vw;
+  text-align: center;
+}
+
+/* the save's true state, beside the turn count */
+.save-mark {
+  margin-left: 8px;
+  font-size: 0.78em;
+  opacity: 0.85;
+  white-space: nowrap;
+}
+.save-mark.bad {
+  color: #ffb4a2;
+  font-weight: 700;
+  opacity: 1;
+}

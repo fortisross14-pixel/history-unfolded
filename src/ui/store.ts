@@ -41,21 +41,46 @@ function readAll(d: IDBDatabase): Promise<[string, string][]> {
   });
 }
 
+const reasonOf = (e: DOMException | null | undefined) =>
+  e?.name === 'QuotaExceededError' ? 'browser storage is full' : 'the save was not written';
+
 function send(fn: (os: IDBObjectStore) => void) {
   if (!db) return;
   try {
     const tx = db.transaction(STORE, 'readwrite');
     fn(tx.objectStore(STORE));
     const fail = () => {
-      const e = tx.error;
-      failed =
-        e?.name === 'QuotaExceededError' ? 'browser storage is full' : 'the save was not written';
+      failed = reasonOf(tx.error);
     };
     tx.onerror = fail;
     tx.onabort = fail;
   } catch {
     failed = 'the save was not written';
   }
+}
+
+/** writes gathered by store.atomic: key -> new value (null = remove), and what was there before */
+let batch: { ops: Map<string, string | null>; prev: Map<string, string | null> } | null = null;
+
+/**
+ * How the saving stands, for the screen: writes still on their way to the disk, the time of the
+ * last one that arrived, and the last failure. "Saved" is only said once IndexedDB has committed.
+ */
+export interface SaveState {
+  pending: number;
+  savedAt: number;
+  error: string | null;
+}
+let state: SaveState = { pending: 0, savedAt: 0, error: null };
+const listeners = new Set<() => void>();
+const setState = (next: Partial<SaveState>) => {
+  state = { ...state, ...next };
+  for (const l of listeners) l();
+};
+export const saveState = () => state;
+export function onSaveState(l: () => void): () => void {
+  listeners.add(l);
+  return () => listeners.delete(l);
 }
 
 /** Open the store and load it into memory; call (and wait for) once before the game starts. */
@@ -105,14 +130,90 @@ export const store = {
     return mem.get(k) ?? null;
   },
   set(k: string, v: string) {
+    if (batch) {
+      if (!batch.prev.has(k)) batch.prev.set(k, this.get(k));
+      batch.ops.set(k, v);
+    }
     if (!db) return localStorage.setItem(k, v);
     mem.set(k, v);
-    send(os => os.put(v, k));
+    if (!batch) send(os => os.put(v, k));
   },
   remove(k: string) {
+    if (batch) {
+      if (!batch.prev.has(k)) batch.prev.set(k, this.get(k));
+      batch.ops.set(k, null);
+    }
     if (!db) return localStorage.removeItem(k);
     mem.delete(k);
-    send(os => os.delete(k));
+    if (!batch) send(os => os.delete(k));
+  },
+  /**
+   * Every write `fn` makes lands together or not at all: one IndexedDB transaction for a save,
+   * its index and the old saves it replaces. If `fn` throws, or the browser refuses the
+   * transaction, what was there before is put back, so the last good save is never lost to a
+   * half-written one. Resolves null once the data is committed, else the reason it was not.
+   */
+  atomic(fn: () => void): Promise<string | null> {
+    if (batch) {
+      // already inside a batch: part of it
+      fn();
+      return Promise.resolve(null);
+    }
+    const b = (batch = { ops: new Map(), prev: new Map() });
+    const undo = () => {
+      for (const [k, was] of b.prev) {
+        // only where nothing newer has been written since
+        const now = db ? (mem.get(k) ?? null) : localStorage.getItem(k);
+        if (now !== (b.ops.get(k) ?? null)) continue;
+        if (db) {
+          if (was === null) mem.delete(k);
+          else mem.set(k, was);
+        } else {
+          try {
+            if (was === null) localStorage.removeItem(k);
+            else localStorage.setItem(k, was);
+          } catch {
+            /* nothing more to do */
+          }
+        }
+      }
+    };
+    try {
+      fn();
+    } catch (e) {
+      batch = null;
+      undo();
+      throw e;
+    }
+    batch = null;
+    if (!db || !b.ops.size) {
+      setState({ savedAt: Date.now(), error: null });
+      return Promise.resolve(null);
+    }
+    setState({ pending: state.pending + 1 });
+    return new Promise(resolve => {
+      const done = (why: string | null) => {
+        if (why) undo();
+        setState({
+          pending: Math.max(0, state.pending - 1),
+          ...(why ? { error: why } : { savedAt: Date.now(), error: null }),
+        });
+        resolve(why);
+      };
+      try {
+        const tx = db!.transaction(STORE, 'readwrite');
+        const os = tx.objectStore(STORE);
+        for (const [k, v] of b.ops) {
+          if (v === null) os.delete(k);
+          else os.put(v, k);
+        }
+        tx.oncomplete = () => done(null);
+        tx.onerror = () => done(reasonOf(tx.error));
+        tx.onabort = () => done(reasonOf(tx.error));
+      } catch {
+        done('the save was not written');
+      }
+    });
   },
   keys(): string[] {
     return db ? [...mem.keys()] : Object.keys(localStorage);

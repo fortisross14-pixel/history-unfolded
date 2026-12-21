@@ -1334,13 +1334,49 @@ export function setResearch(s: GameState, civId: number, techId: string): Result
 export function endTurn(s: GameState): string[] {
   endingTurn = true;
   try {
-    return endTurnInner(s);
+    const steps = endTurnSteps(s);
+    for (;;) {
+      const r = steps.next();
+      if (r.done) return r.value;
+    }
   } finally {
     endingTurn = false;
   }
 }
 
-function endTurnInner(s: GameState): string[] {
+/**
+ * The same turn, for a screen that must stay alive while it runs: the work is done in slices of
+ * about `budgetMs`, and between slices the caller's `pause` lets the browser paint and take
+ * input. `onStep` hears who is moving. The result is exactly endTurn's: same order, same state.
+ * Nothing else may change the game until the promise settles.
+ */
+export async function endTurnAsync(
+  s: GameState,
+  pause: () => Promise<void>,
+  onStep?: (label: string) => void,
+  budgetMs = 14,
+): Promise<string[]> {
+  const steps = endTurnSteps(s);
+  let sliceStart = performance.now();
+  for (;;) {
+    endingTurn = true;
+    let r: IteratorResult<string, string[]>;
+    try {
+      r = steps.next();
+    } finally {
+      endingTurn = false;
+    }
+    if (r.done) return r.value;
+    if (performance.now() - sliceStart >= budgetMs) {
+      onStep?.(r.value);
+      await pause();
+      sliceStart = performance.now();
+    }
+  }
+}
+
+/** One turn as resumable steps: each yield is a safe place to pause, named for the player. */
+function* endTurnSteps(s: GameState): Generator<string, string[], void> {
   const events: string[] = [];
   // battles from here on were not ordered by the player: they go into the news
   const firstBattleId = s.nextId;
@@ -1365,6 +1401,7 @@ function endTurnInner(s: GameState): string[] {
   for (const civ of s.civs)
     if (!civ.isPlayer && civ.alive) {
       if (civ.raiders) continue;
+      yield civ.independent ? 'The free peoples stir' : `The ${civ.name} move`;
       if (civ.independent) {
         events.push(...independentTurn(s, civ, id => levy(s, id)));
         for (const c of s.cities) if (c.civId === civ.id) planDistricts(s, civ, c);
@@ -1389,6 +1426,7 @@ function endTurnInner(s: GameState): string[] {
   const cultureOf = new Map<number, number>();
   for (const civ of s.civs) {
     if (!civ.alive) continue;
+    yield 'Harvests and workshops are counted';
     let science = 0,
       gold = 0,
       culture = 0;
@@ -1526,6 +1564,7 @@ function endTurnInner(s: GameState): string[] {
 
   for (const civ of s.civs) {
     if (!civ.alive || civ.independent) continue;
+    yield 'Courts and councils sit';
     const msgs = cultureTurn(s, civ, cultureOf.get(civ.id) ?? 0);
     if (civ.isPlayer) events.push(...msgs);
     // stalled missions may bring an event aimed at them; AI peoples answer theirs here
@@ -1541,6 +1580,7 @@ function endTurnInner(s: GameState): string[] {
     policyTurn(s, civ);
     if (!civ.isPlayer) aiPolicyTurn(s, civ);
   }
+  yield 'Envoys cross the borders';
   events.push(...faithTurn(s));
   events.push(...diplomacyTurn(s));
   events.push(...coalitionTurn(s));
@@ -1548,6 +1588,7 @@ function endTurnInner(s: GameState): string[] {
   heal(s);
   events.push(...siegeTurn(s));
   recordStats(s);
+  yield 'A new turn dawns';
   s.turn++;
   for (const f of s.formations) f.moves = fullMoves(s, f);
   for (const c of s.civs) updateExplored(s, c.id);

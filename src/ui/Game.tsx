@@ -26,7 +26,7 @@ import {
   canAttack,
   cityAt,
   declareWar,
-  endTurn,
+  endTurnAsync,
   keepPlaying,
   turnLimitOf,
   formation,
@@ -104,6 +104,7 @@ import { buyMajor, buyMission, pickTome } from '../engine/culture.ts';
 import { cityEconomy, constructionQueue } from '../engine/economy.ts';
 import { identity } from '../engine/mods.ts';
 import { saveGame } from './save.ts';
+import { SaveMark } from './SaveMark.tsx';
 import { emblemOf } from '../data/rulers.ts';
 import { artUrl } from '../render/art.ts';
 
@@ -538,6 +539,7 @@ export function Game({
   });
 
   const [busy, setBusy] = useState(false);
+  const busyRef = useRef<HTMLDivElement>(null);
   const [lastReport, setLastReport] = useState<string[]>([]);
   /**
    * One end of turn per press: held from the click until the new turn has been painted and a
@@ -552,10 +554,19 @@ export function Game({
     setEndLocked(true);
     setBusy(true);
     setArmed(-1);
-    // let the "peoples move" banner paint before the AI thinks
-    setTimeout(() => {
+    // the turn runs in short slices: between them the browser paints, so the screen stays alive
+    // and says who is moving instead of freezing while a large world takes its turn
+    const pause = () => new Promise<void>(r => setTimeout(r, 0));
+    const say = (label: string) => {
+      if (busyRef.current) busyRef.current.textContent = `${label}…`;
+    };
+    setTimeout(async () => {
       try {
-        runEndTurn();
+        const events = await endTurnAsync(game, pause, say);
+        runEndTurn(events);
+      } catch (err) {
+        console.error(err);
+        toast('The turn could not be finished. Your last save is safe.', true);
       } finally {
         setBusy(false);
         // the new turn is on screen after the next frame; the lock lifts 600 ms later
@@ -569,8 +580,22 @@ export function Game({
       }
     }, 30);
   };
-  const runEndTurn = () => {
-    const events = endTurn(game);
+  // a phone may stop the app at any moment once it is hidden: save as it goes to the
+  // background (never in the middle of a turn, whose state is not yet whole)
+  useEffect(() => {
+    const onHide = (e: Event) => {
+      const leaving = e.type === 'pagehide' || document.visibilityState === 'hidden';
+      if (leaving && !endLock.current && !game.ended)
+        saveGame(game);
+    };
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', onHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', onHide);
+    };
+  }, [game]);
+  const runEndTurn = (events: string[]) => {
     const entry = milestone(events);
     setLastReport(events);
     if (!reducedMotion()) {
@@ -585,6 +610,10 @@ export function Game({
     if (every && game.turn % every === 0) {
       const saved = saveGame(game);
       if (!saved.ok) toast(`Autosave failed: ${saved.reason}`, true);
+      else
+        void saved.done.then(d => {
+          if (!d.ok) toast(`Autosave failed: ${d.reason}`, true);
+        });
     }
     // the news that needs the player stays up; the rest is summed up in the turn report
     const urgent = (e: string) =>
@@ -972,6 +1001,7 @@ export function Game({
           <small className="muted">
             {game.sandbox ? ' · free play' : `/${turnLimitOf(game)}`}
           </small>
+          <SaveMark />
         </span>
         <WhyPop
           className="stat"
@@ -1538,9 +1568,13 @@ export function Game({
         </div>
       )}
       {busy && (
-        <div className="busy" role="status" aria-live="polite">
-          The peoples move…
-        </div>
+        <>
+          {/* nothing may be ordered while the world takes its turn */}
+          <div className="busy-shield" aria-hidden />
+          <div className="busy" role="status" aria-live="polite" ref={busyRef}>
+            The peoples move…
+          </div>
+        </>
       )}
       <div className="turn-box" ref={turnRef}>
         <button

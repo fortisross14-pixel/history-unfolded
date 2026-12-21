@@ -252,6 +252,71 @@ function victoryShare(s: GameState, civ: Civ, kind: VictoryKind): number {
   return progress(s, civ, kind).value;
 }
 
+/**
+ * Why the game went the way it did, for the player who did not win: the deciding fact first,
+ * then one thing to do differently. Null when the player won or the game is not over.
+ */
+export function lessonOf(s: GameState): { fact: string; advice: string } | null {
+  const e = s.ended ?? s.sandbox;
+  const me = s.civs.find(c => c.isPlayer);
+  if (!e || !me || e.winner === me.id) return null;
+  const w = s.civs[e.winner];
+  const pc = (x: number) => `${Math.round(x * 100)}%`;
+  const all = great(s);
+  const shareOf = (c: Civ | undefined, k: 'culture' | 'gdp') => {
+    const world = all.reduce((a, x) => a + (x.stats?.[k] ?? 0), 0);
+    return world ? (c?.stats?.[k] ?? 0) / world : 0;
+  };
+  switch (e.reason) {
+    case 'cultural':
+      return {
+        fact: `The ${w.name} made ${pc(shareOf(w, 'culture'))} of the world's culture; you made ${pc(shareOf(me, 'culture'))}.`,
+        advice: holdsLateWonder(s, me.id)
+          ? 'Next time raise culture earlier: temples, theatres and Tome missions.'
+          : 'Next time race them for the late wonders, or take the city that holds theirs.',
+      };
+    case 'economic':
+      return {
+        fact: `The ${w.name} made ${pc(shareOf(w, 'gdp'))} of the world's wealth; you made ${pc(shareOf(me, 'gdp'))}.`,
+        advice:
+          'Next time cut their trade with an embargo or a war, and build up made goods of your own.',
+      };
+    case 'diplomatic':
+      return {
+        fact: `The ${w.name} led a league of ${alliesOf(s, w.id).length + 1} peoples holding most of the world.`,
+        advice: 'Next time win one of their allies over, or form a league of your own first.',
+      };
+    case 'scientific': {
+      const ind = TECH_LIST.filter(t => t.era === 5 && !t.project);
+      const known = ind.filter(t => me.techs.includes(t.id)).length;
+      return {
+        fact: `The ${w.name} finished the three national projects; you knew ${known} of ${ind.length} Industrial techs.`,
+        advice:
+          'Next time build schools and universities earlier, and watch their projects in the Victory screen.',
+      };
+    }
+    case 'conquest':
+    case 'defeat':
+      return {
+        fact: me.alive
+          ? `The ${w?.name ?? 'last rival'} outlasted everyone.`
+          : 'Your last settlement fell.',
+        advice: 'Next time keep a garrison at home and make peace before a war on two fronts.',
+      };
+    case 'score': {
+      const gaps = (['science', 'culture', 'gdp'] as const)
+        .map(k => ({ k, r: (w.stats?.[k] ?? 0) / Math.max(1, me.stats?.[k] ?? 0) }))
+        .sort((a, b) => b.r - a.r)[0];
+      const what = { science: 'research', culture: 'culture', gdp: 'wealth' }[gaps.k];
+      return {
+        fact: `The ${w.name} led on score when time ran out; their ${what} was ${gaps.r >= 10 ? 'far' : `${gaps.r.toFixed(1)}×`} ahead of yours.`,
+        advice: `Next time put more into ${what}, or aim for one victory instead of the score.`,
+      };
+    }
+  }
+  return null;
+}
+
 /** how close (0..1) a rival must be to a victory before the player is told */
 export const NEAR = 0.7;
 

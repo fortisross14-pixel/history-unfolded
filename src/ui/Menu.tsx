@@ -31,8 +31,11 @@ export function Menu({
   const [showSettings, setShowSettings] = useState(false);
   const [importError, setImportError] = useState('');
   const [type, setType] = useState<MapType>('random');
-  const [size, setSize] = useState<MapSize>('standard');
-  const [civs, setCivs] = useState<number>(MAP_SIZES.standard.civs);
+  // a phone starts on the recommended quick game: a small map with close rivals, short sittings
+  const phone =
+    typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 600;
+  const [size, setSize] = useState<MapSize>(phone ? 'small' : 'standard');
+  const [civs, setCivs] = useState<number>(MAP_SIZES[phone ? 'small' : 'standard'].civs);
   const [seaLevel, setSea] = useState<Level3>('normal');
   const [climate, setClimate] = useState<Level3>('normal');
   const [rainfall, setRain] = useState<Level3>('normal');
@@ -56,11 +59,7 @@ export function Menu({
       rivals,
     });
   // short sittings suit a phone: Quick there, Standard on larger screens
-  const [speed, setSpeed] = useState<Speed>(() =>
-    typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 600
-      ? 'quick'
-      : 'standard',
-  );
+  const [speed, setSpeed] = useState<Speed>(phone ? 'quick' : 'standard');
   const [difficulty, setDifficulty] = useState<Difficulty>('normal');
   const [noVictory, setNoVictory] = useState<NonNullable<GameSettings['noVictory']>>([]);
 

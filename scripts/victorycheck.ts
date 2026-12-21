@@ -79,7 +79,10 @@ const capstones = (s: GameState, civ: { id: number }) => {
   const rival = great(s).find(c => !c.isPlayer)!;
   for (const c of s.civs) c.stats = { gdp: 100, culture: 10 };
   rival.stats = { gdp: 100 * s.civs.length, culture: 10 };
-  check(!progress(s, rival, 'economic').met, 'half the world GDP is not enough without a Stock Exchange');
+  check(
+    !progress(s, rival, 'economic').met,
+    'half the world GDP is not enough without a Stock Exchange',
+  );
   capstones(s, rival);
   check(progress(s, rival, 'economic').met, 'a people making half the world GDP meets the goal');
   const news = checkVictory(s);

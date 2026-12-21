@@ -1350,6 +1350,69 @@ settlement is always a town. Founded further out, it is a **colony**:
 - **Map:** a frame that throws rebuilds the renderer (2D after a second failure); a lost WebGL
   context is rebuilt. An event whose subject is gone is dropped instead of stopping the turn.
 
+## 12ac. Commercial readiness audit: what changed (as built)
+
+The audit of 21 December 2026 (main at `1e3f8e5`) was worked through in its own order of
+priority. Engine first, then pacing, then the screens.
+
+- **Defects.** Rival news is found by the log entry it follows, not by an index, so it survives
+  the log rolling over at 300 lines. A recurring trade is checked on both sides against what
+  they hold before anything moves: it is delivered whole or not at all. The goods ledger's key
+  includes stores and finished buildings, so a preview in the same turn is true. Keep playing
+  stores the result as `sandbox` and rests the victory checks. `auditcheck.ts` holds each as an
+  assertion.
+- **Victories.** Every people meeting a held goal counts its own turns (`holds`); the longest
+  holder leads, ties go to the larger share. GDP no longer counts goods lost past the store
+  limit. Cultural asks for a wonder of the Renaissance or later, Economic for a Stock Exchange,
+  and the shares rise in a small field (three peoples: half the culture, 60% of GDP). Before
+  this, proxy campaigns ended the turn the Renaissance opened; now they run on into it.
+- **Speed** (`engine/speed.ts`). Quick 150 turns, Standard 250, Epic 400. Research, culture,
+  building and wonder costs scale by the speed's pace (0.22, 0.52, 1), growth by half of that,
+  and holds shorten (6, 8, 10). Renaissance and Industrial research multipliers came down
+  (4.5 to 2.6, 3.5 to 3) so the last two ages fit. Old saves have no speed and play as Epic.
+- **Ages.** `ageEta` estimates the world's next age from the leader's research. The player is
+  warned at about ten and three turns. Open Tomes get grace turns (3 to 6 by speed) once the
+  world has moved on.
+- **Rivals.** `engine/ambition.ts`: a rival picks a victory route from its standing and its
+  leader, keeps it 20 turns, and it pulls research (joint-stock, a late wonder's tech, the
+  national projects) and building (a Stock Exchange, a late wonder). Shown to the player.
+  `nearVictoryNews` tells the player once when a rival passes 70% of an open victory. AI site
+  choice now uses only explored land and revealed deposits.
+- **Economy.** Troops whose pay cannot be met fight 20% weaker until it is; the player is told.
+- **Automation.** A governed settlement takes a role (breadbasket, forge, academy, market town,
+  sanctuary) that sets what its governor builds.
+- **Turns.** `endTurnSteps` is a generator; `endTurnAsync` runs it in slices of about 14 ms with
+  a pause between, so the screen paints and names who is moving. `endTurn` runs the same steps
+  at once (checks, scripts). End turn first puts a civil war or a matter for the throne to the
+  player instead of answering it. Path searches work the people's bonuses out once, a marching
+  formation reveals only around itself, refits look at each design once: turns take about a
+  third to a half of the time they did.
+- **Saves.** A save, its index entry and what it replaces are one IndexedDB transaction, undone
+  in memory if the browser refuses it. "Saved" shows only after the commit. Named saves are
+  never dropped (12 a game, with a delete button); games saved by hand are never pruned. The
+  game saves when the app is hidden, never mid-turn.
+- **Release gates.** The Pages workflow builds, runs the fast engine checks and the browser
+  walkthroughs before deploying; whole campaigns and `pacereport.ts` run nightly.
+
+**Measured** (proxy campaigns, the player's people played by the AI; not human play):
+
+| Speed, map                      | Classical | Medieval | Renaissance | Industrial  | Endings                    |
+| ------------------------------- | --------- | -------- | ----------- | ----------- | -------------------------- |
+| Quick, small, 3 peoples (×3)    | 21        | 44–56    | 84–88       | 111–129     | economic, cultural ×2      |
+| Quick, standard, 6 peoples (×3) | 11–18     | 46–57    | 73–92       | 104–119     | scientific ×2, score       |
+| Standard, small, 3 (×3)         | 32–43     | 86–106   | 133–162     | 208–212     | score ×2, cultural         |
+| Standard, standard, 6 (×2)      | 26        | 86–91    | 131–135     | 163–172     | scientific ×2              |
+| Epic, small, 3 (×2)             | 41–80     | 141–158  | 213–220     | not reached | cultural 290, economic 281 |
+
+Turn time in Node on the quick six-people campaign fell from 108 ms mean and 518 ms worst to
+55 and 182. All engine checks, the save, desktop, phone and tablet walkthroughs pass.
+
+**Still provisional.** No real phone was measured: frame rate, heat, memory and tap counts are
+open. Balance rests on few seeds and on proxies. Not done from the audit: tablet master/detail
+layouts, a guided starter campaign, new sound, capitulation for conquest, staged national
+projects, trade standing orders, army groups, and the AI still plans paths over unseen land as
+the player's own orders do.
+
 ## 13. Core screens and flows
 
 1. **Map view.** Hex map, unit counters (show cohort count and main loadout icon), city
@@ -1539,3 +1602,7 @@ None right now.
 | 11  | Double taps on End turn?            | End turn locks while a turn resolves and for 600 ms after it (2.5 s fallback).                                                                                                                                                                                                                               |
 | 12  | Interface look?                     | Imperator-like chrome in CSS (`src/ui/r4-imperator.css`); optional painted sheets (`art/R5-UI-SHEETS.md`) replace pieces as they arrive.                                                                                                                                                                     |
 | 13  | Navigation on phones and tablets?   | Two bubbles replace the left rail and the top bar's buttons below 1320 px or on touch screens: bottom left opens the realm (Military, Cities, Nation, Diplomacy), top right the ledger (Victory, Goods, Chronicle, Statistics, Codex, last turn, settings, save, menu); map mode and sound live in Settings. |
+| 14  | Game length?                        | Three speeds that scale costs, not only a turn limit: Quick 150, Standard 250, Epic 400 (`engine/speed.ts`). Phones default to Quick on a small map.                                                                                                                                                         |
+| 15  | Dominance victories?                | A share is not enough: Cultural needs a late wonder, Economic a Stock Exchange; shares rise in a small field; each holder counts its own turns.                                                                                                                                                              |
+| 16  | Playing on after the end?           | Free play: the result is kept (`sandbox`) and victory checks rest.                                                                                                                                                                                                                                           |
+| 17  | Named saves?                        | Never dropped automatically: 12 a game, the player deletes. A save is one transaction; "Saved" is shown after the commit.                                                                                                                                                                                    |

@@ -6,7 +6,8 @@
 import { CULTURE, DOMAIN_LIST } from '../src/data/culture.ts';
 import { AGE_GATE, TECHS } from '../src/data/techs.ts';
 import { MAJORS } from '../src/data/tomes.ts';
-import { tomeGrace,
+import {
+  tomeGrace,
   buyMajor,
   buyMission,
   missionLabel,
@@ -192,7 +193,8 @@ check(
   `our Tome stays open ${tomeGrace(c)} more turns after the world moves on`,
 );
 // the grace runs out
-for (const x of c.civs) if (x.culture?.tome?.graceUntil !== undefined) x.culture.tome.graceUntil = c.turn;
+for (const x of c.civs)
+  if (x.culture?.tome?.graceUntil !== undefined) x.culture.tome.graceUntil = c.turn;
 endTurn(c);
 check(!me.culture.tome && me.culture.pickDue === 2, 'our Tome closed; a Classical pick is due');
 check(
@@ -227,7 +229,8 @@ const held = me.culture.taken.length;
 rival.techs.push(AGE_GATE[3]);
 endTurn(c);
 check(me.culture.tome?.major === 'open', 'in the grace turns the opened major can still be bought');
-for (const x of c.civs) if (x.culture?.tome?.graceUntil !== undefined) x.culture.tome.graceUntil = c.turn;
+for (const x of c.civs)
+  if (x.culture?.tome?.graceUntil !== undefined) x.culture.tome.graceUntil = c.turn;
 endTurn(c);
 const last = me.culture.history!.at(-1)!;
 check(

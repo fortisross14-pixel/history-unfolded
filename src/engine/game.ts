@@ -2610,7 +2610,10 @@ export function techCost(s: GameState, civ: Civ, id: string): number {
     !civ.techs.some(x => TECHS[x]?.era === t.era && TECHS[x]?.gate === undefined)
       ? -25
       : 0;
-  return Math.max(1, Math.round(t.cost * ERA_COST[t.era] * pace(s) * pct(m.researchPct + fav + first)));
+  return Math.max(
+    1,
+    Math.round(t.cost * ERA_COST[t.era] * pace(s) * pct(m.researchPct + fav + first)),
+  );
 }
 
 /**

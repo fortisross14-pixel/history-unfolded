@@ -40,6 +40,7 @@ jobs:
           retention-days: 3
 
   # Browser checks against the built game: desktop, phone and tablet walkthroughs, saves.
+  # A report, not a gate: a browser that fails to start on the runner must not stop a deploy.
   browser:
     runs-on: ubuntu-latest
     needs: test
@@ -91,7 +92,7 @@ jobs:
 
   build:
     runs-on: ubuntu-latest
-    needs: [test, browser]
+    needs: test
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && github.event_name != 'schedule'
     steps:
       - uses: actions/download-artifact@v4

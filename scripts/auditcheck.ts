@@ -20,7 +20,15 @@ import {
 import { AGE_GATE } from '../src/data/techs.ts';
 import { ITEM_LIST } from '../src/data/items.ts';
 import type { GameState } from '../src/engine/types.ts';
-import { cultureShare, gdpShare, HOLD, holdOf, progress, VICTORY, victoryTurn } from '../src/engine/victory.ts';
+import {
+  cultureShare,
+  gdpShare,
+  HOLD,
+  holdOf,
+  progress,
+  VICTORY,
+  victoryTurn,
+} from '../src/engine/victory.ts';
 import { buildCost } from '../src/engine/economy.ts';
 
 let failures = 0;
@@ -167,7 +175,10 @@ const fresh = (civCount = 3): GameState => {
       if (events.filter(x => x === n.text).length >= 1) seen++;
     }
   }
-  check(seen === logged, `with a full log every rival line about the player arrives (${seen}/${logged})`);
+  check(
+    seen === logged,
+    `with a full log every rival line about the player arrives (${seen}/${logged})`,
+  );
 }
 
 // ---- keep playing: the result stands and nothing ends the game again
@@ -184,7 +195,10 @@ const fresh = (civCount = 3): GameState => {
   const back = deserialize(serialize(s));
   back.turn += 500;
   checkVictory(back);
-  check(!back.ended && back.sandbox?.reason === 'conquest', 'nor after a reload, nor past the turn limit');
+  check(
+    !back.ended && back.sandbox?.reason === 'conquest',
+    'nor after a reload, nor past the turn limit',
+  );
 }
 {
   const s = fresh();
@@ -212,7 +226,8 @@ const fresh = (civCount = 3): GameState => {
   const s = fresh(4);
   const [a, b] = s.civs.filter(c => !c.independent && !c.raiders);
   for (const c of [a, b])
-    for (let age = 2; age <= 4; age++) if (!c.techs.includes(AGE_GATE[age])) c.techs.push(AGE_GATE[age]);
+    for (let age = 2; age <= 4; age++)
+      if (!c.techs.includes(AGE_GATE[age])) c.techs.push(AGE_GATE[age]);
   // the cultural goal also asks for a late wonder: each holds one
   const sb = s.formations.find(f => f.civId === b.id && f.kind === 'settlers');
   if (sb) foundCity(s, sb.id);
@@ -230,13 +245,22 @@ const fresh = (civCount = 3): GameState => {
   s.turn += 4;
   set(45, 44); // b reaches 40% four turns after a
   const news = victoryTurn(s).news;
-  check(s.holds?.cultural?.[a.id] === s.turn - 4 && s.holds?.cultural?.[b.id] === s.turn, 'each holder has its own count');
-  check(news.some(n => n.includes('hold the Cultural')), 'the second holder is announced');
+  check(
+    s.holds?.cultural?.[a.id] === s.turn - 4 && s.holds?.cultural?.[b.id] === s.turn,
+    'each holder has its own count',
+  );
+  check(
+    news.some(n => n.includes('hold the Cultural')),
+    'the second holder is announced',
+  );
   check(s.holding?.cultural?.civId === a.id, 'the longest holder leads');
   set(10, 50); // a falls away: b keeps the turns it already held
   s.turn += 2;
   victoryTurn(s);
-  check(s.holding?.cultural?.civId === b.id && s.holding.cultural.since === s.turn - 2, 'the other keeps its count when the leader falls away');
+  check(
+    s.holding?.cultural?.civId === b.id && s.holding.cultural.since === s.turn - 2,
+    'the other keeps its count when the leader falls away',
+  );
   s.turn += HOLD - 2;
   check(victoryTurn(s).winner?.civId === b.id, `and wins after its own ${HOLD} turns`);
 }
@@ -245,14 +269,23 @@ const fresh = (civCount = 3): GameState => {
 {
   const s = fresh();
   const me = player(s);
-  for (let age = 2; age <= 4; age++) if (!me.techs.includes(AGE_GATE[age])) me.techs.push(AGE_GATE[age]);
+  for (let age = 2; age <= 4; age++)
+    if (!me.techs.includes(AGE_GATE[age])) me.techs.push(AGE_GATE[age]);
   for (const c of s.civs) c.stats = { ...(c.stats ?? ({} as never)), culture: 1, gdp: 1 };
   me.stats!.culture = 1000;
   me.stats!.gdp = 1000;
-  check(cultureShare(s) === 0.5 && gdpShare(s) === 0.6, 'three great peoples: half the culture, 60% of GDP');
-  check(!progress(s, me, 'cultural').met, 'all the culture in the world is not enough without a late wonder');
+  check(
+    cultureShare(s) === 0.5 && gdpShare(s) === 0.6,
+    'three great peoples: half the culture, 60% of GDP',
+  );
+  check(
+    !progress(s, me, 'cultural').met,
+    'all the culture in the world is not enough without a late wonder',
+  );
   check(!progress(s, me, 'economic').met, 'nor all the wealth without a Stock Exchange');
-  s.wonders = [{ id: 'house-of-printing', cityId: capitalOf(s, me.id)!.id, civId: me.id, turn: s.turn }];
+  s.wonders = [
+    { id: 'house-of-printing', cityId: capitalOf(s, me.id)!.id, civId: me.id, turn: s.turn },
+  ];
   check(progress(s, me, 'cultural').met, 'with a Renaissance wonder held the cultural goal is met');
   const d = s.districts.find(x => x.cityId === capitalOf(s, me.id)!.id)!;
   const at = d.slots.findIndex(x => !x.type || x.type === 'houses');
@@ -272,10 +305,22 @@ const fresh = (civCount = 3): GameState => {
     e = mk('epic'),
     old = mk();
   const cost = (s: GameState) => techCost(s, player(s), 'pottery');
-  check(cost(q) < cost(e) * 0.5 && cost(old) === cost(e), 'quick research costs under half of epic; no speed = epic');
-  check(buildCost(q, 'workshop') < buildCost(e, 'workshop'), 'buildings are cheaper in a quick game');
-  check(turnLimitOf(q) === 150 && turnLimitOf(e) === 400 && turnLimitOf(old) === 400, 'each speed has its own length');
-  check(holdOf(q, VICTORY.cultural) < holdOf(e, VICTORY.cultural) && holdOf(q, VICTORY.conquest) === 0, 'holds are shorter in a quick game');
+  check(
+    cost(q) < cost(e) * 0.5 && cost(old) === cost(e),
+    'quick research costs under half of epic; no speed = epic',
+  );
+  check(
+    buildCost(q, 'workshop') < buildCost(e, 'workshop'),
+    'buildings are cheaper in a quick game',
+  );
+  check(
+    turnLimitOf(q) === 150 && turnLimitOf(e) === 400 && turnLimitOf(old) === 400,
+    'each speed has its own length',
+  );
+  check(
+    holdOf(q, VICTORY.cultural) < holdOf(e, VICTORY.cultural) && holdOf(q, VICTORY.conquest) === 0,
+    'holds are shorter in a quick game',
+  );
 }
 
 // ---- an empty treasury is felt by the army, and the player is told
@@ -289,11 +334,20 @@ const fresh = (civCount = 3): GameState => {
   if (army && dear) {
     for (const co of army.cohorts) (co.loadout as Record<string, string>)[dear.slot] = dear.id;
     const news = endTurn(s);
-    check(me.gold === 0 && me.shortOf?.includes('pay'), 'pay that cannot be met marks the troops unpaid');
-    check(news.some(n => /unpaid/i.test(n)), 'and the player is told why and what to do');
+    check(
+      me.gold === 0 && me.shortOf?.includes('pay'),
+      'pay that cannot be met marks the troops unpaid',
+    );
+    check(
+      news.some(n => /unpaid/i.test(n)),
+      'and the player is told why and what to do',
+    );
     me.gold = 100000;
     const after = endTurn(s);
-    check(!me.shortOf?.includes('pay') && after.some(n => /paid again/.test(n)), 'with gold again the troops are paid');
+    check(
+      !me.shortOf?.includes('pay') && after.some(n => /paid again/.test(n)),
+      'with gold again the troops are paid',
+    );
   } else check(false, 'no army or priced equipment for the unpaid check');
 }
 

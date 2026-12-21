@@ -94,7 +94,9 @@ export function SavesDialog({
           This game’s saves{' '}
           <InfoButton label="About saves">
             <span>Autosaves: last three turns.</span>
-            <span>Named saves: up to {MAX_NAMED} a game. None is removed unless you delete it.</span>
+            <span>
+              Named saves: up to {MAX_NAMED} a game. None is removed unless you delete it.
+            </span>
           </InfoButton>
         </h3>
         <ul className="save-entries">

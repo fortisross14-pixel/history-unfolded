@@ -120,7 +120,8 @@ export function WonderDialog({
                       </span>
                       <span className="chips wd-cost" title="Cost">
                         <span className="chip" title={`${wonderCost(game, w.id)} production`}>
-                          <Ico name="production" fallback="⚒" size={16} /> <b>{wonderCost(game, w.id)}</b>
+                          <Ico name="production" fallback="⚒" size={16} />{' '}
+                          <b>{wonderCost(game, w.id)}</b>
                         </span>
                         {Object.entries(w.goods).map(([k, n]) => (
                           <span key={k} className="chip" title={`${n} ${k}`}>

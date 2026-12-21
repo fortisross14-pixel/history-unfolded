@@ -27,7 +27,8 @@ fetch its Chromium once:
 ```bash
 npm install
 npx playwright install chromium   # once, for test:ui, test:mobile and check:perf
-npm test                          # all headless checks
+npm test                          # all headless checks (about ten minutes)
+npm run test:fast                 # the same without the four long campaign checks
 npm run build && npx vite preview --port 4173 &
 npm run test:ui -- /tmp/shots     # then the browser checks
 ```
@@ -39,7 +40,10 @@ npm test                     # data, maps, rules, culture and research, diplomac
 node --no-warnings scripts/battles.ts   # matchup table of army compositions (balance)
 node --no-warnings scripts/aidiag.ts    # AI-only game: how each people does over time
 node --no-warnings scripts/citydiag.ts  # one AI city's districts and economy over time
-node --no-warnings scripts/pace.ts      # research, culture and upheaval pace of AI peoples
+node --no-warnings scripts/pace.ts      # research and culture pace of AI peoples
+npm run check:audit          # regressions from the commercial readiness audit
+npm run campaign -- 11 "" quick   # one whole proxy campaign: ages, ending, turn times
+node --no-warnings scripts/pacereport.ts out.json 11,29 quick,standard  # do the speeds keep their promise?
 node --no-warnings scripts/archdiag.ts  # AI on an archipelago: fleets, crossings, speed per turn
 npm run check:ai             # AI wars: fighting, captures, campaigns that commit, sea landings
 npm run test:ui -- <outDir>  # drives the built game in headless Chromium and saves screenshots
@@ -101,8 +105,19 @@ npm run check:perf           # map frame times with the CPU slowed 4x
   age, engineers from the Industrial (half a move per hex along them). Cities
   joined by road or river share one store; an enemy on the road cuts it.
 - **Difficulty**: Discovery, Standard or Veteran, chosen at New game, with its modifiers shown.
-- **Victories**: Conquest from the start; Cultural and Economic (50% of world GDP) open in the
-  Renaissance; Diplomatic and Scientific in the Industrial age. Progress on the Victory screen (V).
+- **Game speed**: Quick (150 turns), Standard (250) or Epic (400). A speed is more than a turn
+  limit: research, culture, building, wonders and growth all cost less in a quicker game, so all
+  five ages fit. Phones start on Quick with a small map.
+- **Victories**: Conquest from the start. Cultural (hold a wonder of the Renaissance or later and
+  make 40% of the world's culture) and Economic (build a Stock Exchange and make 50% of world
+  GDP) open in the Renaissance; with few rivals the shares asked are higher. Diplomatic and
+  Scientific open in the Industrial age. Each people holding a goal counts its own turns.
+  Progress, the next age's estimate and rivals' plans are on the Victory screen (V).
+- **Rivals with a plan**: each rival commits to an ambition (a route to victory) for a stretch
+  of turns and steers its research and building toward it. You can read it on the peoples
+  screen, and you are told when a rival comes close to winning and what it still lacks.
+- **After the end**: a lost game says what decided it and one thing to try next time. Keep
+  playing turns the game into free play: the result stands and nothing ends it again.
 - **National directions**: on entering the Classical age and the Renaissance, choose a lasting
   direction with an edict (Nation screen, O); some are alternate developments earned by history.
 - **Chronicle & statistics** (L): rank and chart every people you know by population, settlements,
@@ -152,20 +167,19 @@ npm run check:perf           # map frame times with the CPU slowed 4x
 - **Renaming**: rename any settlement from its panel (✎).
 - **War and peace, cities falling**: declare war, capture cities by breaking their guard,
   eliminate peoples. Send settlers to found new cities.
-- **Research tree**: 57 techs over four eras (Ancient to Renaissance) unlocking gear (up to
-  plate, pikes, crossbows, muskets and field guns), buildings and bigger limits. Set a far goal
+- **Research tree**: techs over five ages (Ancient, Classical, Medieval, Renaissance,
+  Industrial) unlocking gear (up to rifles and field guns), buildings and bigger limits. Set a far goal
   and research follows the path. Techs your culture leans towards are cheaper.
-- **Culture web**: 108 choices across nine domains (cosmology, politics, religion, society,
-  economy, war, seafaring, knowledge, arts). Forks close doors (Solar or Lunar Calendar, Warlord
-  or Council of Elders, Many Gods or One God…), choices cross domains, and tags add up to an
-  identity with its own bonuses. Going deep builds tension until an upheaval (a revolution, a
-  reformation) lets the people keep two choices and take a new path. Every people starts the
-  same and ends up different.
+- **Culture Tomes**: 108 choices across nine domains (cosmology, politics, religion, society,
+  economy, war, seafaring, knowledge, arts). In each world age a people opens one Tome, buys
+  missions with culture and keeps their choices for good; three missions done open the Tome's
+  major buff. When the world enters a new age (you are warned about ten and three turns ahead)
+  open Tomes stay a few turns longer, then close: an unbought major is lost. Tags add up to an
+  identity with its own bonuses. Every people starts the same and ends up different.
 - **Ships**: design hulls, rigs, armament and fit-out; launch from a shipyard; carry troops and
   settlers, land them, fight at sea, bombard the shore. Ports trade by sea.
 - **Diplomacy**: opinion with reasons and memories, deals (gold, goods, per-turn trade), pacts,
   alliances that drag allies into wars, AI offers and tribute demands.
-- **Victory**: conquest, or the best score at the turn limit.
 - WASD or the arrow keys move the map; `?` lists all keys.
 - Fog of war, path preview with turn markers, go-to orders across turns, saved games with
   autosaves.

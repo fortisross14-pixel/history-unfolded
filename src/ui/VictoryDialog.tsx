@@ -3,7 +3,15 @@ import { ERAS } from '../data/techs.ts';
 import { ambitionOf } from '../engine/ambition.ts';
 import type { GameState } from '../engine/types.ts';
 import { Ico, InfoButton } from './bits.tsx';
-import { goalText, holdLeft, isOpen, opensText, progress, VICTORIES, victoryOn } from '../engine/victory.ts';
+import {
+  goalText,
+  holdLeft,
+  isOpen,
+  opensText,
+  progress,
+  VICTORIES,
+  victoryOn,
+} from '../engine/victory.ts';
 
 const V_ICON: Record<string, string> = {
   conquest: 'victory-domination',

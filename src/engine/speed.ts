@@ -49,7 +49,8 @@ export const SPEEDS: Record<Speed, SpeedInfo> = {
 };
 export const SPEED_ORDER: Speed[] = ['quick', 'standard', 'epic'];
 
-export const speedOf = (s: GameState): SpeedInfo => SPEEDS[s.settings.speed ?? 'epic'] ?? SPEEDS.epic;
+export const speedOf = (s: GameState): SpeedInfo =>
+  SPEEDS[s.settings.speed ?? 'epic'] ?? SPEEDS.epic;
 export const pace = (s: GameState): number => speedOf(s).pace;
 /** A progress cost at this game's speed (never below 1). */
 export const paced = (s: GameState, n: number): number =>

@@ -216,3 +216,22 @@
 :root.hu-calm .tn-scrim {
   animation: none;
 }
+
+/* On a phone the "next" button names what waits: two short lines instead of a cut-off one. */
+@media (max-width: 700px) {
+  .turn-box button.next {
+    white-space: normal !important;
+    overflow: hidden;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    line-height: 1.12;
+    font-size: 12.5px !important;
+    letter-spacing: 0.02em !important;
+    padding-top: 4px !important;
+    padding-bottom: 4px !important;
+    text-overflow: clip;
+    text-wrap: balance;
+  }
+}

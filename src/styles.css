@@ -3585,3 +3585,13 @@ input.rename {
 .role-pick select {
   min-height: 40px;
 }
+
+/* a lost game says what decided it and one thing to try next time */
+.lesson {
+  margin: 10px 0;
+  padding: 10px 14px;
+  border-left: 4px solid #b0843a;
+  background: rgba(176, 132, 58, 0.12);
+  border-radius: 4px;
+  text-align: left;
+}

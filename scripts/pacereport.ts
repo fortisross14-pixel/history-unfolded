@@ -29,7 +29,9 @@ for (const speed of speeds) {
   }
   const len = SPEEDS[speed].turns;
   // campaigns decided early by conquest or the player's fall say nothing about the late ages
-  const full = mine.filter(r => r.ended !== 'conquest' && r.ended !== 'defeat' && r.ended !== 'player-gone');
+  const full = mine.filter(
+    r => r.ended !== 'conquest' && r.ended !== 'defeat' && r.ended !== 'player-gone',
+  );
   const share = (age: number) =>
     full.length ? full.filter(r => r.ageAt[age] !== undefined).length / full.length : 1;
   const ren = share(4),
@@ -46,7 +48,10 @@ for (const speed of speeds) {
   }
   // a campaign won peacefully in the Renaissance is a fair ending, not a pacing fault
   const peaceful = full.filter(r => r.ageAt[5] === undefined && r.ended !== 'score').length;
-  if (full.length && (full.filter(r => r.ageAt[5] !== undefined).length + peaceful) / full.length < 0.6) {
+  if (
+    full.length &&
+    (full.filter(r => r.ageAt[5] !== undefined).length + peaceful) / full.length < 0.6
+  ) {
     failures++;
     console.log(`FAIL ${speed}: too few campaigns reach the Industrial age or a late victory`);
   }

@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { fx, reducedMotion } from '../render/fx.ts';
 import { isMuted, setMuted, sound } from './sound.ts';
 import { difficultyOf } from '../engine/difficulty.ts';
-import { VICTORY } from '../engine/victory.ts';
+import { lessonOf, VICTORY } from '../engine/victory.ts';
 import { VictoryDialog } from './VictoryDialog.tsx';
 import { NationDialog } from './NationDialog.tsx';
 import { CrisisDialog } from './CrisisDialog.tsx';
@@ -603,8 +603,7 @@ export function Game({
   useEffect(() => {
     const onHide = (e: Event) => {
       const leaving = e.type === 'pagehide' || document.visibilityState === 'hidden';
-      if (leaving && !endLock.current && !game.ended)
-        saveGame(game);
+      if (leaving && !endLock.current && !game.ended) saveGame(game);
     };
     document.addEventListener('visibilitychange', onHide);
     window.addEventListener('pagehide', onHide);
@@ -900,6 +899,7 @@ export function Game({
   if (game.ended || !me.alive) {
     const e = game.ended;
     const won = e && e.winner === me.id;
+    const lesson = lessonOf(game);
     const ranking = game.civs.slice().sort((a, b) => score(game, b.id) - score(game, a.id));
     return (
       <div className="menu">
@@ -915,6 +915,13 @@ export function Game({
               : ''}
             {!me.alive ? ` The chronicles will remember the ${me.name}.` : ''}
           </p>
+          {lesson && (
+            <p className="lesson" role="note">
+              <b>{lesson.fact}</b>
+              <br />
+              <span>{lesson.advice}</span>
+            </p>
+          )}
           <p className="muted small">Difficulty: {difficultyOf(game).name}</p>
           <h3>Score over the game</h3>
           <StatsChart game={game} civId={me.id} metric="score" height={200} />
@@ -1016,9 +1023,7 @@ export function Game({
           <b key={game.turn} className="turn-roll">
             {game.turn}
           </b>
-          <small className="muted">
-            {game.sandbox ? ' · free play' : `/${turnLimitOf(game)}`}
-          </small>
+          <small className="muted">{game.sandbox ? ' · free play' : `/${turnLimitOf(game)}`}</small>
           <SaveMark />
         </span>
         <WhyPop

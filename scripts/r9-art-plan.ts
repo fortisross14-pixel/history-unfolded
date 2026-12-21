@@ -41,7 +41,7 @@ const CREST =
 
 const sheets: Sheet[] = [
   {
-    file: 'r9-1-choices.png',
+    file: 'r9-1-choices.jpg',
     title: 'Beliefs, policies, paths, traits and victories',
     use: 'Faith, Nation, Victory and ruler screens',
     cols: 8,
@@ -104,7 +104,7 @@ const sheets: Sheet[] = [
     ],
   },
   {
-    file: 'r9-2-realm.png',
+    file: 'r9-2-realm.jpg',
     title: 'Crises, governors, characters, great works and tools',
     use: 'Crisis, city, peoples, culture, settings and military screens',
     cols: 8,
@@ -164,7 +164,7 @@ const sheets: Sheet[] = [
     ],
   },
   {
-    file: 'r9-3-scenes.png',
+    file: 'r9-3-scenes.jpg',
     title: 'Event scenes',
     use: 'The picture at the top of every event and story',
     cols: 8,
@@ -233,7 +233,7 @@ const sheets: Sheet[] = [
     ],
   },
   {
-    file: 'r9-4-crests.png',
+    file: 'r9-4-crests.jpg',
     title: 'Crests of the noble houses',
     use: 'Dynasties screen',
     cols: 8,
@@ -315,6 +315,9 @@ for (const s of sheets)
   if (s.cells.length !== s.cols * s.rows || s.cells.some(c => !c[1]))
     throw new Error(`${s.file}: ${s.cells.length} cells for ${s.cols} x ${s.rows}`);
 
+// a second drawing of sheet 2 came with these two done better; they win over the first
+const BETTER = ['project/great-observatory-2', 'project/powered-flight-1'];
+
 const prompt = (s: Sheet) =>
   `Create one image: a sprite sheet of exactly ${s.cells.length} separate pictures for a historical strategy game.
 
@@ -341,11 +344,20 @@ ${Array.from(
 writeFileSync(
   'art/r9-sheets.json',
   JSON.stringify(
-    sheets.map(s => ({
+    [
+      ...sheets,
+      {
+        ...sheets[1],
+        file: 'r9-2b-realm.jpg',
+        cells: sheets[1].cells.map(c => (BETTER.includes(c[0]) ? c : [null, ''])),
+      },
+    ].map(s => ({
       file: s.file,
       cols: s.cols,
       rows: s.rows,
       style: 'emblem',
+      // scenes fade into the page; emblems keep their pale paint
+      lift: s.look === SCENE ? 'soft' : 'solid',
       height: s.height,
       cells: s.cells.map(c => c[0]),
     })),
@@ -367,7 +379,7 @@ in the game and appears once its sheet is cut. Until then the game shows what it
 3. If something is off, ask in the same chat: "Same image, but keep exactly 8 columns and 6 rows" or
    "Same image, but replace row 3, picture 5 with …".
 4. For sheet 2, attach the finished sheet 1 and add: "Match the attached style exactly."
-5. Download at full size and keep the file name given. A PNG is best.
+5. Download at full size and keep the file name given. PNG or JPG both work.
 
 If a full sheet keeps coming out wrong, ask for the top half and the bottom half as two images.
 

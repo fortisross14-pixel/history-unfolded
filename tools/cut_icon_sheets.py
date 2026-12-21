@@ -26,6 +26,8 @@ from cut_sprites import MANIFEST, OUT, ROOT, SRC, cell_boxes, cut_cell  # noqa: 
 COLS = ROWS = 8
 # icons show at 16-48 px; 96 keeps them sharp on high-density screens
 HEIGHT = 96
+# how far (in colour) an enclosed patch may be from the paper and still count as a gap
+GAP = 5
 
 
 def key_magenta(rgb):
@@ -53,6 +55,62 @@ def key_magenta(rgb):
     return Image.fromarray(rgba[y0:y1, x0:x1], "RGBA")
 
 
+def regions(mask):
+    """The connected regions of a mask, as (ys, xs) index arrays."""
+    h, w = mask.shape
+    left = mask.copy()
+    out = []
+    for y0, x0 in zip(*np.nonzero(mask)):
+        if not left[y0, x0]:
+            continue
+        left[y0, x0] = False
+        stack, ys, xs = [(y0, x0)], [], []
+        while stack:
+            y, x = stack.pop()
+            ys.append(y)
+            xs.append(x)
+            for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                if 0 <= ny < h and 0 <= nx < w and left[ny, nx]:
+                    left[ny, nx] = False
+                    stack.append((ny, nx))
+        out.append((np.array(ys), np.array(xs)))
+    return out
+
+
+def lift(rgb, solid):
+    """Art on cream saved as JPG. Compression specks and slivers of a neighbour are dropped, so they
+    cannot stretch the frame. With `solid`, pale paint inside a figure (sails, letters) stays opaque;
+    only the paper around it, and flat paper showing through a gap, becomes clear."""
+    border = np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]])
+    ref = np.median(border, axis=0)
+    dist = np.sqrt(((rgb - ref) ** 2).sum(axis=2))
+    dark = np.clip(ref.mean() - rgb.mean(axis=2), 0, None)
+    alpha = np.clip((dist + 0.6 * dark - 14) / 55, 0, 1)
+    h, w = alpha.shape
+    for ys, xs in regions(alpha > 0.02):
+        edge = ys.min() == 0 or xs.min() == 0 or ys.max() == h - 1 or xs.max() == w - 1
+        if len(ys) < 14 or alpha[ys, xs].max() < 0.25 or (edge and len(ys) < 0.02 * h * w):
+            alpha[ys, xs] = 0
+    aa = alpha[..., None]
+    fg = np.where(aa > 0.05, (rgb - ref * (1 - aa)) / np.maximum(aa, 0.05), rgb)
+    if solid:
+        for ys, xs in regions(alpha < 0.6):
+            if ys.min() == 0 or xs.min() == 0 or ys.max() == h - 1 or xs.max() == w - 1:
+                continue  # the paper around the figure
+            inner = dist[ys, xs]
+            if len(ys) > 60 and np.median(inner) < GAP:
+                continue  # paper seen through a gap
+            alpha[ys, xs] = 1
+            fg[ys, xs] = rgb[ys, xs]
+    ys, xs = np.nonzero(alpha > 0.04)
+    if not len(ys):
+        return None
+    rgba = np.dstack([np.clip(fg, 0, 255), alpha * 255]).astype(np.uint8)
+    y0, y1 = max(ys.min() - 3, 0), min(ys.max() + 4, h)
+    x0, x1 = max(xs.min() - 3, 0), min(xs.max() + 4, w)
+    return Image.fromarray(rgba[y0:y1, x0:x1], "RGBA")
+
+
 def cut(sheet):
     cols, rows = sheet.get("cols", COLS), sheet.get("rows", ROWS)
     style, height = sheet.get("style", "emblem"), sheet.get("height", HEIGHT)
@@ -68,7 +126,10 @@ def cut(sheet):
         if key is None:  # a cell left empty on purpose
             continue
         cell = rgb[y0:y1, x0:x1]
-        sprite = key_magenta(cell) if style == "figure" else cut_cell(cell, style)
+        if "lift" in sheet:
+            sprite = lift(cell, sheet["lift"] == "solid")
+        else:
+            sprite = key_magenta(cell) if style == "figure" else cut_cell(cell, style)
         if sprite is None:
             problems.append(f"{key}: empty cell")
             continue

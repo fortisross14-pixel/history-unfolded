@@ -10,7 +10,7 @@ in the game and appears once its sheet is cut. Until then the game shows what it
 3. If something is off, ask in the same chat: "Same image, but keep exactly 8 columns and 6 rows" or
    "Same image, but replace row 3, picture 5 with …".
 4. For sheet 2, attach the finished sheet 1 and add: "Match the attached style exactly."
-5. Download at full size and keep the file name given. A PNG is best.
+5. Download at full size and keep the file name given. PNG or JPG both work.
 
 If a full sheet keeps coming out wrong, ask for the top half and the bottom half as two images.
 
@@ -18,7 +18,7 @@ To cut a sheet: save it in `art/source/`, then `python3 tools/cut_icon_sheets.py
 
 ## Sheet 1: Beliefs, policies, paths, traits and victories
 
-File name: `r9-1-choices.png` · 8 × 6 = 48 pictures · Faith, Nation, Victory and ruler screens
+File name: `r9-1-choices.jpg` · 8 × 6 = 48 pictures · Faith, Nation, Victory and ruler screens
 
 ```text
 Create one image: a sprite sheet of exactly 48 separate pictures for a historical strategy game.
@@ -42,7 +42,7 @@ Row 6: 1) a balance scale with coins on one side and cloth on the other; 2) a ba
 
 ## Sheet 2: Crises, governors, characters, great works and tools
 
-File name: `r9-2-realm.png` · 8 × 6 = 48 pictures · Crisis, city, peoples, culture, settings and military screens
+File name: `r9-2-realm.jpg` · 8 × 6 = 48 pictures · Crisis, city, peoples, culture, settings and military screens
 
 ```text
 Create one image: a sprite sheet of exactly 48 separate pictures for a historical strategy game.
@@ -66,7 +66,7 @@ Row 6: 1) a clipboard-like wax tablet with a coin and a circular arrow; 2) a han
 
 ## Sheet 3: Event scenes
 
-File name: `r9-3-scenes.png` · 8 × 6 = 48 pictures · The picture at the top of every event and story
+File name: `r9-3-scenes.jpg` · 8 × 6 = 48 pictures · The picture at the top of every event and story
 
 ```text
 Create one image: a sprite sheet of exactly 48 separate pictures for a historical strategy game.
@@ -90,7 +90,7 @@ Row 6: 1) masons on scaffolding raising a stone wall with a wooden crane; 2) a t
 
 ## Sheet 4: Crests of the noble houses
 
-File name: `r9-4-crests.png` · 8 × 5 = 40 pictures · Dynasties screen
+File name: `r9-4-crests.jpg` · 8 × 5 = 40 pictures · Dynasties screen
 
 ```text
 Create one image: a sprite sheet of exactly 40 separate pictures for a historical strategy game.

@@ -229,6 +229,11 @@
   "w": 91,
   "h": 96
  },
+ "building/palisade": {
+  "path": "art/building/palisade.webp",
+  "w": 128,
+  "h": 89
+ },
  "building/paper-mill": {
   "path": "art/building/paper-mill.webp",
   "w": 96,
@@ -398,6 +403,231 @@
   "path": "art/city/village.webp",
   "w": 355,
   "h": 256
+ },
+ "crest/aldren": {
+  "path": "art/crest/aldren.webp",
+  "w": 112,
+  "h": 128
+ },
+ "crest/amalric": {
+  "path": "art/crest/amalric.webp",
+  "w": 112,
+  "h": 128
+ },
+ "crest/aurel": {
+  "path": "art/crest/aurel.webp",
+  "w": 112,
+  "h": 128
+ },
+ "crest/belisar": {
+  "path": "art/crest/belisar.webp",
+  "w": 111,
+  "h": 128
+ },
+ "crest/brisca": {
+  "path": "art/crest/brisca.webp",
+  "w": 111,
+  "h": 128
+ },
+ "crest/calloway": {
+  "path": "art/crest/calloway.webp",
+  "w": 112,
+  "h": 128
+ },
+ "crest/corvan": {
+  "path": "art/crest/corvan.webp",
+  "w": 111,
+  "h": 128
+ },
+ "crest/desmar": {
+  "path": "art/crest/desmar.webp",
+  "w": 111,
+  "h": 128
+ },
+ "crest/dornac": {
+  "path": "art/crest/dornac.webp",
+  "w": 111,
+  "h": 128
+ },
+ "crest/eskel": {
+  "path": "art/crest/eskel.webp",
+  "w": 112,
+  "h": 128
+ },
+ "crest/faramund": {
+  "path": "art/crest/faramund.webp",
+  "w": 111,
+  "h": 128
+ },
+ "crest/fennick": {
+  "path": "art/crest/fennick.webp",
+  "w": 112,
+  "h": 128
+ },
+ "crest/gondric": {
+  "path": "art/crest/gondric.webp",
+  "w": 112,
+  "h": 128
+ },
+ "crest/halvard": {
+  "path": "art/crest/halvard.webp",
+  "w": 112,
+  "h": 128
+ },
+ "crest/hesper": {
+  "path": "art/crest/hesper.webp",
+  "w": 111,
+  "h": 128
+ },
+ "crest/ilvane": {
+  "path": "art/crest/ilvane.webp",
+  "w": 112,
+  "h": 128
+ },
+ "crest/isolde": {
+  "path": "art/crest/isolde.webp",
+  "w": 112,
+  "h": 128
+ },
+ "crest/jaravet": {
+  "path": "art/crest/jaravet.webp",
+  "w": 111,
+  "h": 128
+ },
+ "crest/kastor": {
+  "path": "art/crest/kastor.webp",
+  "w": 111,
+  "h": 128
+ },
+ "crest/kendral": {
+  "path": "art/crest/kendral.webp",
+  "w": 111,
+  "h": 128
+ },
+ "crest/lothar": {
+  "path": "art/crest/lothar.webp",
+  "w": 111,
+  "h": 128
+ },
+ "crest/lucan": {
+  "path": "art/crest/lucan.webp",
+  "w": 111,
+  "h": 128
+ },
+ "crest/mereth": {
+  "path": "art/crest/mereth.webp",
+  "w": 111,
+  "h": 128
+ },
+ "crest/morvane": {
+  "path": "art/crest/morvane.webp",
+  "w": 110,
+  "h": 128
+ },
+ "crest/norrick": {
+  "path": "art/crest/norrick.webp",
+  "w": 112,
+  "h": 128
+ },
+ "crest/ondre": {
+  "path": "art/crest/ondre.webp",
+  "w": 112,
+  "h": 128
+ },
+ "crest/orsolya": {
+  "path": "art/crest/orsolya.webp",
+  "w": 112,
+  "h": 128
+ },
+ "crest/ostric": {
+  "path": "art/crest/ostric.webp",
+  "w": 112,
+  "h": 128
+ },
+ "crest/pellam": {
+  "path": "art/crest/pellam.webp",
+  "w": 111,
+  "h": 128
+ },
+ "crest/quill": {
+  "path": "art/crest/quill.webp",
+  "w": 111,
+  "h": 128
+ },
+ "crest/rosmer": {
+  "path": "art/crest/rosmer.webp",
+  "w": 111,
+  "h": 128
+ },
+ "crest/ruthen": {
+  "path": "art/crest/ruthen.webp",
+  "w": 111,
+  "h": 128
+ },
+ "crest/sabine": {
+  "path": "art/crest/sabine.webp",
+  "w": 112,
+  "h": 128
+ },
+ "crest/sandor": {
+  "path": "art/crest/sandor.webp",
+  "w": 112,
+  "h": 128
+ },
+ "crest/severin": {
+  "path": "art/crest/severin.webp",
+  "w": 111,
+  "h": 128
+ },
+ "crest/tavish": {
+  "path": "art/crest/tavish.webp",
+  "w": 112,
+  "h": 128
+ },
+ "crest/teleme": {
+  "path": "art/crest/teleme.webp",
+  "w": 112,
+  "h": 128
+ },
+ "crest/thessaly": {
+  "path": "art/crest/thessaly.webp",
+  "w": 111,
+  "h": 128
+ },
+ "crest/varn": {
+  "path": "art/crest/varn.webp",
+  "w": 111,
+  "h": 128
+ },
+ "crest/zoran": {
+  "path": "art/crest/zoran.webp",
+  "w": 112,
+  "h": 128
+ },
+ "crisis/debt": {
+  "path": "art/crisis/debt.webp",
+  "w": 128,
+  "h": 122
+ },
+ "crisis/famine": {
+  "path": "art/crisis/famine.webp",
+  "w": 128,
+  "h": 110
+ },
+ "crisis/plague": {
+  "path": "art/crisis/plague.webp",
+  "w": 128,
+  "h": 114
+ },
+ "crisis/schism": {
+  "path": "art/crisis/schism.webp",
+  "w": 128,
+  "h": 118
+ },
+ "crisis/strikes": {
+  "path": "art/crisis/strikes.webp",
+  "w": 121,
+  "h": 128
  },
  "culture/absolutism": {
   "path": "art/culture/absolutism.webp",
@@ -1554,10 +1784,20 @@
   "w": 96,
   "h": 65
  },
+ "icon/ambience": {
+  "path": "art/icon/ambience.webp",
+  "w": 128,
+  "h": 117
+ },
  "icon/army": {
   "path": "art/icon/army.webp",
   "w": 95,
   "h": 96
+ },
+ "icon/army-group": {
+  "path": "art/icon/army-group.webp",
+  "w": 99,
+  "h": 128
  },
  "icon/back": {
   "path": "art/icon/back.webp",
@@ -1568,6 +1808,11 @@
   "path": "art/icon/blueprint.webp",
   "w": 96,
   "h": 78
+ },
+ "icon/book": {
+  "path": "art/icon/book.webp",
+  "w": 128,
+  "h": 116
  },
  "icon/charge": {
   "path": "art/icon/charge.webp",
@@ -1634,6 +1879,11 @@
   "w": 96,
   "h": 89
  },
+ "icon/door": {
+  "path": "art/icon/door.webp",
+  "w": 128,
+  "h": 126
+ },
  "icon/drop": {
   "path": "art/icon/drop.webp",
   "w": 65,
@@ -1648,6 +1898,11 @@
   "path": "art/icon/edict.webp",
   "w": 95,
   "h": 96
+ },
+ "icon/effects": {
+  "path": "art/icon/effects.webp",
+  "w": 128,
+  "h": 124
  },
  "icon/end-turn": {
   "path": "art/icon/end-turn.webp",
@@ -1804,6 +2059,16 @@
   "w": 62,
   "h": 96
  },
+ "icon/music": {
+  "path": "art/icon/music.webp",
+  "w": 128,
+  "h": 126
+ },
+ "icon/national-project": {
+  "path": "art/icon/national-project.webp",
+  "w": 128,
+  "h": 128
+ },
  "icon/next-unit": {
   "path": "art/icon/next-unit.webp",
   "w": 96,
@@ -1854,6 +2119,11 @@
   "w": 92,
   "h": 96
  },
+ "icon/plus": {
+  "path": "art/icon/plus.webp",
+  "w": 128,
+  "h": 104
+ },
  "icon/power": {
   "path": "art/icon/power.webp",
   "w": 83,
@@ -1894,6 +2164,11 @@
   "w": 80,
   "h": 96
  },
+ "icon/protectorate": {
+  "path": "art/icon/protectorate.webp",
+  "w": 124,
+  "h": 128
+ },
  "icon/raiders": {
   "path": "art/icon/raiders.webp",
   "w": 75,
@@ -1918,6 +2193,11 @@
   "path": "art/icon/research.webp",
   "w": 91,
   "h": 96
+ },
+ "icon/revolt": {
+  "path": "art/icon/revolt.webp",
+  "w": 128,
+  "h": 115
  },
  "icon/road": {
   "path": "art/icon/road.webp",
@@ -1969,6 +2249,11 @@
   "w": 96,
   "h": 88
  },
+ "icon/starter": {
+  "path": "art/icon/starter.webp",
+  "w": 128,
+  "h": 107
+ },
  "icon/sun": {
   "path": "art/icon/sun.webp",
   "w": 93,
@@ -1998,6 +2283,11 @@
   "path": "art/icon/trade.webp",
   "w": 96,
   "h": 85
+ },
+ "icon/trade-order": {
+  "path": "art/icon/trade-order.webp",
+  "w": 128,
+  "h": 114
  },
  "icon/unrest": {
   "path": "art/icon/unrest.webp",
@@ -2038,6 +2328,11 @@
   "path": "art/icon/victory-score.webp",
   "w": 96,
   "h": 86
+ },
+ "icon/volume": {
+  "path": "art/icon/volume.webp",
+  "w": 128,
+  "h": 99
  },
  "icon/war": {
   "path": "art/icon/war.webp",
@@ -2523,6 +2818,391 @@
   "path": "art/leader/renaissance-4.webp",
   "w": 241,
   "h": 192
+ },
+ "major/arts": {
+  "path": "art/major/arts.webp",
+  "w": 128,
+  "h": 119
+ },
+ "major/cosmology": {
+  "path": "art/major/cosmology.webp",
+  "w": 128,
+  "h": 124
+ },
+ "major/economy": {
+  "path": "art/major/economy.webp",
+  "w": 128,
+  "h": 92
+ },
+ "major/knowledge": {
+  "path": "art/major/knowledge.webp",
+  "w": 128,
+  "h": 113
+ },
+ "major/politics": {
+  "path": "art/major/politics.webp",
+  "w": 120,
+  "h": 128
+ },
+ "major/religion": {
+  "path": "art/major/religion.webp",
+  "w": 128,
+  "h": 123
+ },
+ "major/seafaring": {
+  "path": "art/major/seafaring.webp",
+  "w": 126,
+  "h": 128
+ },
+ "major/society": {
+  "path": "art/major/society.webp",
+  "w": 128,
+  "h": 123
+ },
+ "major/war": {
+  "path": "art/major/war.webp",
+  "w": 127,
+  "h": 128
+ },
+ "personality/builder": {
+  "path": "art/personality/builder.webp",
+  "w": 128,
+  "h": 119
+ },
+ "personality/conqueror": {
+  "path": "art/personality/conqueror.webp",
+  "w": 109,
+  "h": 128
+ },
+ "personality/diplomat": {
+  "path": "art/personality/diplomat.webp",
+  "w": 128,
+  "h": 104
+ },
+ "personality/merchant": {
+  "path": "art/personality/merchant.webp",
+  "w": 128,
+  "h": 127
+ },
+ "personality/opportunist": {
+  "path": "art/personality/opportunist.webp",
+  "w": 124,
+  "h": 128
+ },
+ "personality/zealot": {
+  "path": "art/personality/zealot.webp",
+  "w": 109,
+  "h": 128
+ },
+ "project/great-observatory-1": {
+  "path": "art/project/great-observatory-1.webp",
+  "w": 128,
+  "h": 125
+ },
+ "project/great-observatory-2": {
+  "path": "art/project/great-observatory-2.webp",
+  "w": 114,
+  "h": 128
+ },
+ "project/great-observatory-3": {
+  "path": "art/project/great-observatory-3.webp",
+  "w": 128,
+  "h": 120
+ },
+ "project/powered-flight-1": {
+  "path": "art/project/powered-flight-1.webp",
+  "w": 123,
+  "h": 128
+ },
+ "project/powered-flight-2": {
+  "path": "art/project/powered-flight-2.webp",
+  "w": 128,
+  "h": 94
+ },
+ "project/powered-flight-3": {
+  "path": "art/project/powered-flight-3.webp",
+  "w": 128,
+  "h": 85
+ },
+ "project/transcontinental-telegraph-1": {
+  "path": "art/project/transcontinental-telegraph-1.webp",
+  "w": 110,
+  "h": 128
+ },
+ "project/transcontinental-telegraph-2": {
+  "path": "art/project/transcontinental-telegraph-2.webp",
+  "w": 128,
+  "h": 125
+ },
+ "project/transcontinental-telegraph-3": {
+  "path": "art/project/transcontinental-telegraph-3.webp",
+  "w": 128,
+  "h": 103
+ },
+ "role/commerce": {
+  "path": "art/role/commerce.webp",
+  "w": 128,
+  "h": 121
+ },
+ "role/culture": {
+  "path": "art/role/culture.webp",
+  "w": 128,
+  "h": 123
+ },
+ "role/food": {
+  "path": "art/role/food.webp",
+  "w": 128,
+  "h": 126
+ },
+ "role/industry": {
+  "path": "art/role/industry.webp",
+  "w": 128,
+  "h": 123
+ },
+ "role/research": {
+  "path": "art/role/research.webp",
+  "w": 122,
+  "h": 128
+ },
+ "scene/bandits": {
+  "path": "art/scene/bandits.webp",
+  "w": 256,
+  "h": 227
+ },
+ "scene/banker": {
+  "path": "art/scene/banker.webp",
+  "w": 253,
+  "h": 188
+ },
+ "scene/beast-hunt": {
+  "path": "art/scene/beast-hunt.webp",
+  "w": 257,
+  "h": 249
+ },
+ "scene/border-incident": {
+  "path": "art/scene/border-incident.webp",
+  "w": 255,
+  "h": 223
+ },
+ "scene/builders": {
+  "path": "art/scene/builders.webp",
+  "w": 250,
+  "h": 250
+ },
+ "scene/burning-village": {
+  "path": "art/scene/burning-village.webp",
+  "w": 256,
+  "h": 250
+ },
+ "scene/campfire-song": {
+  "path": "art/scene/campfire-song.webp",
+  "w": 258,
+  "h": 249
+ },
+ "scene/canal": {
+  "path": "art/scene/canal.webp",
+  "w": 257,
+  "h": 202
+ },
+ "scene/captain": {
+  "path": "art/scene/captain.webp",
+  "w": 254,
+  "h": 216
+ },
+ "scene/caravan": {
+  "path": "art/scene/caravan.webp",
+  "w": 252,
+  "h": 222
+ },
+ "scene/charter": {
+  "path": "art/scene/charter.webp",
+  "w": 251,
+  "h": 250
+ },
+ "scene/comet": {
+  "path": "art/scene/comet.webp",
+  "w": 255,
+  "h": 253
+ },
+ "scene/court-audience": {
+  "path": "art/scene/court-audience.webp",
+  "w": 252,
+  "h": 251
+ },
+ "scene/drill": {
+  "path": "art/scene/drill.webp",
+  "w": 256,
+  "h": 184
+ },
+ "scene/drought": {
+  "path": "art/scene/drought.webp",
+  "w": 253,
+  "h": 191
+ },
+ "scene/envoy": {
+  "path": "art/scene/envoy.webp",
+  "w": 254,
+  "h": 247
+ },
+ "scene/expedition-leaves": {
+  "path": "art/scene/expedition-leaves.webp",
+  "w": 256,
+  "h": 221
+ },
+ "scene/far-shore": {
+  "path": "art/scene/far-shore.webp",
+  "w": 253,
+  "h": 243
+ },
+ "scene/festival": {
+  "path": "art/scene/festival.webp",
+  "w": 254,
+  "h": 247
+ },
+ "scene/fire": {
+  "path": "art/scene/fire.webp",
+  "w": 256,
+  "h": 251
+ },
+ "scene/flood": {
+  "path": "art/scene/flood.webp",
+  "w": 254,
+  "h": 252
+ },
+ "scene/friendship": {
+  "path": "art/scene/friendship.webp",
+  "w": 257,
+  "h": 250
+ },
+ "scene/guildhall": {
+  "path": "art/scene/guildhall.webp",
+  "w": 256,
+  "h": 242
+ },
+ "scene/harvest": {
+  "path": "art/scene/harvest.webp",
+  "w": 257,
+  "h": 201
+ },
+ "scene/heir": {
+  "path": "art/scene/heir.webp",
+  "w": 252,
+  "h": 193
+ },
+ "scene/inventor": {
+  "path": "art/scene/inventor.webp",
+  "w": 256,
+  "h": 250
+ },
+ "scene/old-records": {
+  "path": "art/scene/old-records.webp",
+  "w": 252,
+  "h": 208
+ },
+ "scene/ore-vein": {
+  "path": "art/scene/ore-vein.webp",
+  "w": 255,
+  "h": 249
+ },
+ "scene/pioneers": {
+  "path": "art/scene/pioneers.webp",
+  "w": 254,
+  "h": 250
+ },
+ "scene/plague": {
+  "path": "art/scene/plague.webp",
+  "w": 252,
+  "h": 250
+ },
+ "scene/plague-over": {
+  "path": "art/scene/plague-over.webp",
+  "w": 254,
+  "h": 251
+ },
+ "scene/poets": {
+  "path": "art/scene/poets.webp",
+  "w": 255,
+  "h": 214
+ },
+ "scene/preacher": {
+  "path": "art/scene/preacher.webp",
+  "w": 253,
+  "h": 228
+ },
+ "scene/quarrel": {
+  "path": "art/scene/quarrel.webp",
+  "w": 255,
+  "h": 181
+ },
+ "scene/reform": {
+  "path": "art/scene/reform.webp",
+  "w": 253,
+  "h": 251
+ },
+ "scene/refugees": {
+  "path": "art/scene/refugees.webp",
+  "w": 251,
+  "h": 252
+ },
+ "scene/relic": {
+  "path": "art/scene/relic.webp",
+  "w": 255,
+  "h": 213
+ },
+ "scene/scholars": {
+  "path": "art/scene/scholars.webp",
+  "w": 255,
+  "h": 184
+ },
+ "scene/school": {
+  "path": "art/scene/school.webp",
+  "w": 254,
+  "h": 244
+ },
+ "scene/shipyard": {
+  "path": "art/scene/shipyard.webp",
+  "w": 254,
+  "h": 200
+ },
+ "scene/survivor": {
+  "path": "art/scene/survivor.webp",
+  "w": 256,
+  "h": 249
+ },
+ "scene/throne": {
+  "path": "art/scene/throne.webp",
+  "w": 256,
+  "h": 251
+ },
+ "scene/tomb": {
+  "path": "art/scene/tomb.webp",
+  "w": 256,
+  "h": 223
+ },
+ "scene/trading-company": {
+  "path": "art/scene/trading-company.webp",
+  "w": 254,
+  "h": 229
+ },
+ "scene/traitors": {
+  "path": "art/scene/traitors.webp",
+  "w": 255,
+  "h": 252
+ },
+ "scene/travellers-map": {
+  "path": "art/scene/travellers-map.webp",
+  "w": 254,
+  "h": 253
+ },
+ "scene/university": {
+  "path": "art/scene/university.webp",
+  "w": 251,
+  "h": 248
+ },
+ "scene/wedding": {
+  "path": "art/scene/wedding.webp",
+  "w": 257,
+  "h": 241
  },
  "settlement/city": {
   "path": "art/settlement/city.webp",

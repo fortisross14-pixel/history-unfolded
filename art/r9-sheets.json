@@ -1,9 +1,10 @@
 [
   {
-    "file": "r9-1-choices.png",
+    "file": "r9-1-choices.jpg",
     "cols": 8,
     "rows": 6,
     "style": "emblem",
+    "lift": "solid",
     "height": 128,
     "cells": [
       "tenet/tithes",
@@ -57,10 +58,11 @@
     ]
   },
   {
-    "file": "r9-2-realm.png",
+    "file": "r9-2-realm.jpg",
     "cols": 8,
     "rows": 6,
     "style": "emblem",
+    "lift": "solid",
     "height": 128,
     "cells": [
       "crisis/famine",
@@ -114,10 +116,11 @@
     ]
   },
   {
-    "file": "r9-3-scenes.png",
+    "file": "r9-3-scenes.jpg",
     "cols": 8,
     "rows": 6,
     "style": "emblem",
+    "lift": "soft",
     "height": 320,
     "cells": [
       "scene/harvest",
@@ -171,10 +174,11 @@
     ]
   },
   {
-    "file": "r9-4-crests.png",
+    "file": "r9-4-crests.jpg",
     "cols": 8,
     "rows": 5,
     "style": "emblem",
+    "lift": "solid",
     "height": 128,
     "cells": [
       "crest/aurel",
@@ -217,6 +221,64 @@
       "crest/rosmer",
       "crest/sandor",
       "crest/thessaly"
+    ]
+  },
+  {
+    "file": "r9-2b-realm.jpg",
+    "cols": 8,
+    "rows": 6,
+    "style": "emblem",
+    "lift": "solid",
+    "height": 128,
+    "cells": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      "project/great-observatory-2",
+      null,
+      null,
+      null,
+      null,
+      "project/powered-flight-1",
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
     ]
   }
 ]

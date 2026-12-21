@@ -147,6 +147,8 @@ export interface City {
   conv?: { f: number; n: number };
   /** the governor plans its districts and buildings each turn (the player's settlements) */
   auto?: boolean;
+  /** what its governor builds it for; absent = the empire's priority */
+  role?: 'food' | 'industry' | 'research' | 'commerce' | 'culture';
   /** enemy troops around it since this turn (siege); guard falls, walls breach in time */
   siege?: { since: number; by: number };
   id: number;
@@ -382,6 +384,8 @@ export interface Tome {
   done: string[];
   major: 'locked' | 'open' | 'bought';
   opened: number;
+  /** the world has moved on: the Tome stays open through this turn, then closes */
+  graceUntil?: number;
 }
 
 export interface ClosedTome {
@@ -498,6 +502,10 @@ export interface GameState {
     reason: 'conquest' | 'score' | 'defeat' | 'cultural' | 'economic' | 'diplomatic' | 'scientific';
     turn: number;
   };
+  /** the last warning given of the coming age: which age, and how near (10 or 3 turns) */
+  ageWarned?: { age: number; at: number };
+  /** rivals the player was told are close to a victory: `kind:civ` -> turn told */
+  nearTold?: Record<string, number>;
   /** the people nearest to winning each held victory, and since when (shown, read by coalitions) */
   holding?: Record<string, { civId: number; since: number }>;
   /** every people meeting a held victory's goal, each with its own count: kind -> civ id -> since */

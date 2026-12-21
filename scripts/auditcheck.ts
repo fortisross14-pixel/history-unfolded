@@ -18,6 +18,7 @@ import {
   turnLimitOf,
 } from '../src/engine/game.ts';
 import { AGE_GATE } from '../src/data/techs.ts';
+import { ITEM_LIST } from '../src/data/items.ts';
 import type { GameState } from '../src/engine/types.ts';
 import { cultureShare, gdpShare, HOLD, holdOf, progress, VICTORY, victoryTurn } from '../src/engine/victory.ts';
 import { buildCost } from '../src/engine/economy.ts';
@@ -275,6 +276,25 @@ const fresh = (civCount = 3): GameState => {
   check(buildCost(q, 'workshop') < buildCost(e, 'workshop'), 'buildings are cheaper in a quick game');
   check(turnLimitOf(q) === 150 && turnLimitOf(e) === 400 && turnLimitOf(old) === 400, 'each speed has its own length');
   check(holdOf(q, VICTORY.cultural) < holdOf(e, VICTORY.cultural) && holdOf(q, VICTORY.conquest) === 0, 'holds are shorter in a quick game');
+}
+
+// ---- an empty treasury is felt by the army, and the player is told
+{
+  const s = fresh();
+  const me = player(s);
+  me.gold = 0;
+  const army = s.formations.find(f => f.civId === me.id && f.kind === 'army');
+  // heavy kit on every cohort, far more than a first village earns
+  const dear = ITEM_LIST.filter(i => i.upkeep > 0).sort((a, b) => b.upkeep - a.upkeep)[0];
+  if (army && dear) {
+    for (const co of army.cohorts) (co.loadout as Record<string, string>)[dear.slot] = dear.id;
+    const news = endTurn(s);
+    check(me.gold === 0 && me.shortOf?.includes('pay'), 'pay that cannot be met marks the troops unpaid');
+    check(news.some(n => /unpaid/i.test(n)), 'and the player is told why and what to do');
+    me.gold = 100000;
+    const after = endTurn(s);
+    check(!me.shortOf?.includes('pay') && after.some(n => /paid again/.test(n)), 'with gold again the troops are paid');
+  } else check(false, 'no army or priced equipment for the unpaid check');
 }
 
 console.log(failures ? `${failures} FAILED` : 'audit checks passed');

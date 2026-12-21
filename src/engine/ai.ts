@@ -315,8 +315,11 @@ function upgrade(s: GameState, civ: Civ, f: Formation) {
     const d = civ.designs.find(x => x.id === id);
     return PLANS.find(p => p.name === d?.name);
   };
+  // cohorts of one design are refitted together: each design is looked at once
+  const looked = new Set<number>();
   for (const c of f.cohorts) {
-    if (c.designId === null) continue;
+    if (c.designId === null || looked.has(c.designId)) continue;
+    looked.add(c.designId);
     const plan = rankOf(c.designId);
     if (!plan) continue;
     const better = PLANS.filter(p => p.role === plan.role && p.rank > plan.rank)
@@ -382,14 +385,26 @@ function bestSite(s: GameState, f: Formation, rng: Rng): number {
   const g = gridOf(s);
   let best = -1,
     bv = -Infinity;
+  // a people judges land by what it has seen: unexplored hexes are no candidates, and a deposit
+  // counts only once its research has revealed it (the same knowledge a player has)
+  const seen = s.civs[f.civId].explored;
+  const knownDeposit = (n: number) => {
+    const d = s.map.deposit[n];
+    if (!d) return false;
+    const by = DEPOSITS[d.kind].revealedBy;
+    return !by || s.civs[f.civId].techs.includes(by);
+  };
   for (const k of within(g, f.hex, 9)) {
+    if (!seen[k]) continue;
     if (!isPassableLand(s.map, k) || formationsAt(s, k).some(x => x.civId !== f.civId)) continue;
     if (canFoundCity(s, { ...f, hex: k })) continue;
     let v = 0;
     for (const n of within(g, k, 1)) {
       // a hex next to an older settlement is theirs
-      if (n !== k && s.cities.some(c => distance(g, c.hex, n) <= 1)) continue;
-      v += hexFood(s.map, n) + (s.map.deposit[n] ? 1.5 : 0);
+      if (n !== k && s.cities.some(c => seen[c.hex] && distance(g, c.hex, n) <= 1)) continue;
+      // land not yet seen is guessed at as plain country
+      if (!seen[n]) v += 1;
+      else v += hexFood(s.map, n) + (knownDeposit(n) ? 1.5 : 0);
     }
     // towns cluster: close to home is easy to join by road and to defend
     const home = s.cities.filter(c => c.civId === f.civId);
@@ -397,7 +412,7 @@ function bestSite(s: GameState, f: Formation, rng: Rng): number {
     if (nearest > 4) v -= (nearest - 4) * 1.5;
     // a colony only gathers: worth it for a rich deposit, otherwise a town next door is better
     if (foundKind(s, f.civId, k, territoryRadius(s, f.civId)) === 'colony')
-      v -= s.map.deposit[k] ? 2 : 6;
+      v -= knownDeposit(k) ? 2 : 6;
     v -= distance(g, f.hex, k) * 0.6 + rng() * 0.5;
     if (v > bv) {
       bv = v;
@@ -409,9 +424,16 @@ function bestSite(s: GameState, f: Formation, rng: Rng): number {
 
 /** Path to the best free hex next to `target`. */
 function pathNextTo(s: GameState, f: Formation, target: number): number[] | null {
+  const g = gridOf(s);
   let best: number[] | null = null;
-  for (const n of neighbors(gridOf(s), target)) {
+  // nearest neighbours first: a path is never shorter than the straight distance, so once the
+  // best found is no longer than the next candidate's distance the search can stop
+  const around = neighbors(g, target)
+    .map(n => ({ n, d: distance(g, f.hex, n) }))
+    .sort((a, b) => a.d - b.d);
+  for (const { n, d } of around) {
     if (n === f.hex) return [];
+    if (best && best.length <= d) break;
     const p = planPath(s, f, n);
     if (p && (!best || p.length < best.length)) best = p;
   }
@@ -486,15 +508,28 @@ const QUARTER_BY_PRIORITY: Record<string, string[]> = {
   war: ['industry', 'research', 'market', 'industry', 'civic'],
   expand: QUARTER_ORDER,
   balanced: QUARTER_ORDER,
+  // a settlement's own role (its governor's standing order)
+  food: ['market', 'civic', 'research', 'industry', 'research'],
+  industry: ['industry', 'industry', 'market', 'research', 'civic'],
+  research: ['research', 'research', 'market', 'industry', 'civic'],
+  commerce: ['market', 'market', 'research', 'civic', 'industry'],
+  culture: ['civic', 'civic', 'market', 'research', 'industry'],
 };
-const quarterOrder = (civ: Civ) => QUARTER_BY_PRIORITY[civ.priority ?? 'balanced'] ?? QUARTER_ORDER;
+/** What a settlement is built for: its own role if the player gave it one, else the realm's priority. */
+const aimOf = (civ: Civ, c?: City): string => c?.role ?? civ.priority ?? 'balanced';
+const quarterOrder = (civ: Civ, c?: City) => QUARTER_BY_PRIORITY[aimOf(civ, c)] ?? QUARTER_ORDER;
 
 /**
  * A town's working district: a block of four for the most valuable special good on its land
  * (special goods need three of the building in one district), animals or crops beside it,
  * woodcutters, and houses to fill.
  */
-function planFor(s: GameState, civ: Civ, hex: number): { slots: (string | null)[]; score: number } {
+function planFor(
+  s: GameState,
+  civ: Civ,
+  hex: number,
+  aim: string = aimOf(civ),
+): { slots: (string | null)[]; score: number } {
   const ok = (t: string) => !slotProblem(s, civ.id, hex, false, t);
   // what the realm needs most: strategic goods first, and less of what it already makes plenty of
   const ledger = ledgerOf(s, civ.id);
@@ -529,8 +564,8 @@ function planFor(s: GameState, civ: Civ, hex: number): { slots: (string | null)[
   if (civ.techs.includes('tanning') && (ledger.hides?.net ?? 0) < 2)
     want.push('hunting-lodge', 'hunting-lodge');
   // the realm's priority: growth wants more farms, war wants more mines
-  if (civ.priority === 'growth') want.push('farm', 'farm', 'granary');
-  if (civ.priority === 'war' && ok('mine')) want.push('mine', 'mine');
+  if (aim === 'growth' || aim === 'food') want.push('farm', 'farm', 'granary');
+  if ((aim === 'war' || aim === 'industry') && ok('mine')) want.push('mine', 'mine');
   if (workable(s, civ.id, hex, 'pasture', 1).open.length) want.push('pasture', 'pasture');
   if (workable(s, civ.id, hex, 'farm', 1).open.length) want.push('farm', 'farm');
   want.push('woodlot');
@@ -706,7 +741,7 @@ export function planDistricts(s: GameState, civ: Civ, c: City, force = false) {
     // a small settlement's districts work the land: each on the free hex that serves it best
     if (districtRoom(s, c) > 0) {
       const best = freeDistrictHexes(s, c)
-        .map(h => ({ h, p: planFor(s, civ, h) }))
+        .map(h => ({ h, p: planFor(s, civ, h, aimOf(civ, c)) }))
         .sort((a, b) => b.p.score - a.p.score)[0];
       if (best) {
         const main = best.p.slots.find(t => t && t !== 'houses' && t !== 'infirmary');
@@ -726,10 +761,10 @@ export function planDistricts(s: GameState, civ: Civ, c: City, force = false) {
     for (const fields of ds.filter(d => !isCentre(d))) {
       // cells left empty (a blueprint gap, research since) get another look
       if (fields.slots.some(x => !x.type))
-        fillDistrict(s, civ, c, fields, planFor(s, civ, fields.hex).slots);
+        fillDistrict(s, civ, c, fields, planFor(s, civ, fields.hex, aimOf(civ, c)).slots);
       // research reveals new seams (iron, coal, oil): now and then a district re-lays its fields
       if ((s.turn + c.id + fields.id) % 15 === 0) {
-        const p = planFor(s, civ, fields.hex);
+        const p = planFor(s, civ, fields.hex, aimOf(civ, c));
         const count = (slots: (string | null)[], t: string) => slots.filter(x => x === t).length;
         const main = ['mine', 'plantation', 'fishing-dock', 'hunting-lodge'].find(
           t => count(p.slots, t) >= 4,
@@ -760,7 +795,7 @@ export function planDistricts(s: GameState, civ: Civ, c: City, force = false) {
     );
   const others = ds.filter(d => !isCentre(d));
   const planOf = (kind: string) => (kind === 'industry' ? industryPlan(s, civ, c) : QUARTERS[kind]);
-  const order = quarterOrder(civ);
+  const order = quarterOrder(civ, c);
   others.forEach((d, k) => fillDistrict(s, civ, c, d, planOf(order[k] ?? 'research')));
   for (const d of ds) addBoosters(s, civ, c, d);
   if (districtRoom(s, c) > 0) {

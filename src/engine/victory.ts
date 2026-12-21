@@ -252,6 +252,38 @@ function victoryShare(s: GameState, civ: Civ, kind: VictoryKind): number {
   return progress(s, civ, kind).value;
 }
 
+/** how close (0..1) a rival must be to a victory before the player is told */
+export const NEAR = 0.7;
+
+/**
+ * Intelligence on rivals close to winning: once a rival passes NEAR on an open victory the
+ * player is told what it has and what it still lacks, so there is time to answer. Told once
+ * per rival and victory, and again if it comes back after falling away for a while.
+ */
+export function nearVictoryNews(s: GameState): string[] {
+  const me = s.civs.find(c => c.isPlayer);
+  if (!me?.alive || s.sandbox) return [];
+  s.nearTold ??= {};
+  const out: string[] = [];
+  for (const v of VICTORIES) {
+    if (v.id === 'conquest' || !victoryOn(s, v.id)) continue;
+    for (const c of great(s)) {
+      if (c.id === me.id || !isOpen(c, v)) continue;
+      const key = `${v.id}:${c.id}`;
+      const p = progress(s, c, v.id);
+      if (p.value < NEAR) {
+        if (p.value < NEAR - 0.15) delete s.nearTold[key];
+        continue;
+      }
+      // a goal already held has its own warning
+      if (p.met || s.nearTold[key] !== undefined) continue;
+      s.nearTold[key] = s.turn;
+      out.push(`The ${c.name} are close to the ${v.name} victory: ${p.text}.`);
+    }
+  }
+  return out;
+}
+
 /** Turns left before the holder of a goal wins it, or null when nobody holds it. */
 export function holdLeft(s: GameState, kind: VictoryKind): { civId: number; left: number } | null {
   const h = s.holding?.[kind];

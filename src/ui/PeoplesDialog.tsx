@@ -1,5 +1,6 @@
 import { personalityOf } from '../data/leaders.ts';
 import { intentToward } from '../engine/ai.ts';
+import { ambitionOf } from '../engine/ambition.ts';
 import { rulerOf } from '../engine/dynasty.ts';
 import { useState, type ReactNode } from 'react';
 import { OPPOSED, TAGS } from '../data/culture.ts';
@@ -498,6 +499,8 @@ function LeaderTags({ game, civId, them }: { game: GameState; civId: number; the
   const pers = personalityOf(game.settings.map.seed, c);
   const house = rulerOf(c);
   const intent = intentToward(game, them, civId);
+  // the route to victory they have set themselves: read from what they do, so it is shown
+  const ambition = ambitionOf(c);
   return (
     <>
       {c.ruler && (
@@ -514,6 +517,11 @@ function LeaderTags({ game, civId, them }: { game: GameState; civId: number; the
       {pers && (
         <span className="w-tag" title={pers.note}>
           {pers.name}
+        </span>
+      )}
+      {ambition && (
+        <span className="w-tag ambition" title={ambition.note}>
+          {ambition.name}
         </span>
       )}
       {intent.level !== 'war' && (

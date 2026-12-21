@@ -247,6 +247,9 @@ export function buyMajor(s: GameState, civId: number): Result {
   return { ok: true, msg: `${name}: yours for good.` };
 }
 
+/** Turns an open Tome outlasts the age it was opened in, once the world has moved on. */
+export const tomeGrace = (s: GameState) => Math.max(3, Math.round(6 * pace(s)));
+
 /** Close the open Tome: what was done stays; the major is won only if it was bought. */
 export function closeTome(s: GameState, civ: Civ): string | null {
   const c = civ.culture;
@@ -307,7 +310,16 @@ export function cultureTurn(s: GameState, civ: Civ, points: number): string[] {
     noteDeed(civ, 'civilwars');
   }
   const wa = worldAge(s);
-  if (c.tome && c.tome.age < wa) {
+  // the world has entered a new age: the open Tome is given a few last turns to be finished
+  // (missions under way may still complete, an opened major may still be bought), then closes
+  if (c.tome && c.tome.age < wa && c.tome.graceUntil === undefined) {
+    c.tome.graceUntil = s.turn + tomeGrace(s);
+    if (civ.isPlayer)
+      out.push(
+        `A new age has dawned in the world. Your Tome of ${DOMAINS[c.tome.domain].name} stays open ${tomeGrace(s)} more turns: finish what you can.`,
+      );
+  }
+  if (c.tome && c.tome.age < wa && s.turn >= (c.tome.graceUntil ?? 0)) {
     const msg = closeTome(s, civ);
     if (msg) {
       s.log.push({ turn: s.turn, civId: civ.id, text: msg });

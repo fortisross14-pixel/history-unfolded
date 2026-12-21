@@ -91,7 +91,7 @@ import {
 } from './dynasty.ts';
 import { AREA_NAMES, type Area } from '../data/dynasties.ts';
 import { difficultyOf, yieldFactor } from './difficulty.ts';
-import { victoryTurn } from './victory.ts';
+import { nearVictoryNews, victoryTurn } from './victory.ts';
 import { pace, speedOf } from './speed.ts';
 import { ambitionTech } from './ambition.ts';
 import { aiPathTurn, enterAge } from './paths.ts';
@@ -628,10 +628,11 @@ export function supplyingCity(s: GameState, civId: number, hex: number): City | 
   const g = gridOf(s);
   let best: City | undefined,
     bd = Infinity;
+  const reach = territoryRadius(s, civId);
   for (const c of s.cities) {
     if (c.civId !== civId) continue;
     const d = distance(g, c.hex, hex);
-    if (d <= territoryRadius(s, civId) && d < bd) {
+    if (d <= reach && d < bd) {
       bd = d;
       best = c;
     }
@@ -655,22 +656,44 @@ export function visibleHexes(s: GameState, civId: number): Uint8Array {
   return v;
 }
 
+/** Two peoples meet: one has seen a formation or a settlement of the other. */
+function meet(s: GameState, civId: number, other: number) {
+  const civ = s.civs[civId];
+  if (other === civId || civ.met.includes(other)) return;
+  // raiders are never met: there is no one to talk to
+  if (civ.raiders || s.civs[other].raiders) return;
+  civ.met.push(other);
+  s.civs[other].met.includes(civId) || s.civs[other].met.push(civId);
+  log(s, civId, `${civ.name} and the ${s.civs[other].name} have met.`);
+}
+
 export function updateExplored(s: GameState, civId: number) {
   const v = visibleHexes(s, civId);
-  const civ = s.civs[civId];
-  const e = civ.explored;
+  const e = s.civs[civId].explored;
   for (let i = 0; i < v.length; i++) if (v[i]) e[i] = 1;
   // meeting another people: seeing one of their formations or cities
-  const seen = (other: number) => {
-    if (other === civId || civ.met.includes(other)) return;
-    // raiders are never met: there is no one to talk to
-    if (civ.raiders || s.civs[other].raiders) return;
-    civ.met.push(other);
-    s.civs[other].met.includes(civId) || s.civs[other].met.push(civId);
-    log(s, civId, `${civ.name} and the ${s.civs[other].name} have met.`);
-  };
-  for (const f of s.formations) if (v[f.hex]) seen(f.civId);
-  for (const c of s.cities) if (v[c.hex]) seen(c.civId);
+  for (const f of s.formations) if (v[f.hex]) meet(s, civId, f.civId);
+  for (const c of s.cities) if (v[c.hex]) meet(s, civId, c.civId);
+}
+
+/**
+ * What one formation sees from where it now stands: the same as updateExplored for the hexes
+ * around it, without looking again from every other formation and settlement of its people.
+ * A step on the march changes nothing else; the whole view is refreshed as each turn ends.
+ */
+function revealAround(s: GameState, f: Formation) {
+  const civ = s.civs[f.civId];
+  const g = gridOf(s);
+  const around = within(g, f.hex, formationSight(f, s.map, civMods(s, f.civId).sight));
+  for (const k of around) civ.explored[k] = 1;
+  // everyone already met: no one new can be standing there
+  const strangers = s.civs.some(
+    o => o.id !== civ.id && o.alive && !o.raiders && !civ.met.includes(o.id),
+  );
+  if (!strangers || civ.raiders) return;
+  const near = new Set(around);
+  for (const o of s.formations) if (near.has(o.hex)) meet(s, f.civId, o.civId);
+  for (const c of s.cities) if (near.has(c.hex)) meet(s, f.civId, c.civId);
 }
 
 /** A deposit is shown only once its revealing tech is known. */
@@ -755,7 +778,14 @@ export function passable(s: GameState, f: Formation): (hex: number) => boolean {
  * Cost of one step. Roads: half a move. Ships move on water and into own ports. Troops board
  * an own ship with room, or land from one, at the cost of all their moves.
  */
-export function stepCost(s: GameState, f: Formation, from: number, to: number): number {
+export function stepCost(
+  s: GameState,
+  f: Formation,
+  from: number,
+  to: number,
+  // a path search asks thousands of steps of one formation: it works the people's bonuses out once
+  mods: { ignoreTerrain: number; roadCost: number } = civMods(s, f.civId),
+): number {
   if (f.kind === 'fleet') {
     if (!isWaterHex(s, to)) return isPort(s, f.civId, to) ? 1 : Infinity;
     return enterCost(s.map, f, to);
@@ -765,21 +795,22 @@ export function stepCost(s: GameState, f: Formation, from: number, to: number): 
   if (!isFinite(base)) return base;
   if (isWaterHex(s, from)) return Math.max(1, formationMoves(f)); // landing
   // a ruler whose troops ignore the ground: every passable land hex costs one move
-  if (civMods(s, f.civId).ignoreTerrain > 0) base = Math.min(base, 1);
+  if (mods.ignoreTerrain > 0) base = Math.min(base, 1);
   // railways: a fifth of a move from rail to rail
   if (s.roads[from] === RAIL && s.roads[to] === RAIL) return RAIL_COST;
-  if (s.roads[from] && s.roads[to]) return Math.max(0.2, 0.5 + civMods(s, f.civId).roadCost);
+  if (s.roads[from] && s.roads[to]) return Math.max(0.2, 0.5 + mods.roadCost);
   return base;
 }
 
 export function planPath(s: GameState, f: Formation, target: number): number[] | null {
   const civ = s.civs[f.civId];
   const pass = passable(s, f);
+  const mods = civMods(s, f.civId);
   return findPath(gridOf(s), f.hex, target, (from, to) => {
     if (!pass(to)) return Infinity;
     // unexplored hexes are assumed passable at base cost until seen (on land, or water for ships)
     if (!civ.explored[to]) return isWaterHex(s, to) === (f.kind === 'fleet') ? 1 : Infinity;
-    return stepCost(s, f, from, to);
+    return stepCost(s, f, from, to, mods);
   });
 }
 
@@ -837,7 +868,7 @@ export function advance(s: GameState, f: Formation): Result {
     const carries = (h: number) => s.roads[h] || s.map.river[h] || isWaterHex(s, h);
     if ((carries(from) || carries(next)) && s.wars.some(w => w.a === f.civId || w.b === f.civId))
       invalidateMarkets();
-    updateExplored(s, f.civId);
+    revealAround(s, f);
     // ruins on the way are searched by whoever gets there first
     const found = s.ruins?.length ? searchRuins(s, f) : null;
     if (found) merged = merged ? `${merged} ${found}` : found;
@@ -1024,6 +1055,31 @@ export function setSupply(s: GameState, civId: number, k: keyof typeof SUPPLY): 
 export function setPriority(s: GameState, civId: number, p: keyof typeof PRIORITIES): Result {
   s.civs[civId].priority = p === 'balanced' ? undefined : p;
   return ok(`Priority: ${PRIORITIES[p].name}. ${PRIORITIES[p].note}`);
+}
+
+/**
+ * What a governor builds a settlement for. A role is a standing order: set once, the governor
+ * lays out farms or quarters to suit it and the player is not asked again. Without one the
+ * governor follows the empire's priority.
+ */
+export const CITY_ROLES = {
+  food: { name: 'Breadbasket', note: 'Farms, pastures and granaries: food and growth.' },
+  industry: { name: 'Forge', note: 'Mines and workshops first: production and war goods.' },
+  research: { name: 'Academy', note: 'Schools and universities first: science.' },
+  commerce: { name: 'Market town', note: 'Markets, banks and guilds first: gold.' },
+  culture: { name: 'Sanctuary', note: 'Shrines, temples and theatres first: culture.' },
+} as const;
+export type CityRole = keyof typeof CITY_ROLES;
+
+export function setCityRole(s: GameState, cityId: number, role: CityRole | null): Result {
+  const c = city(s, cityId);
+  if (!c) return fail('No such settlement.');
+  c.role = role ?? undefined;
+  return ok(
+    role
+      ? `${c.name}: ${CITY_ROLES[role].name}. ${CITY_ROLES[role].note}`
+      : `${c.name} follows the empire's priority.`,
+  );
 }
 
 /** The governor plans a settlement's districts and buildings each turn, or stops. */
@@ -1491,11 +1547,22 @@ function* endTurnSteps(s: GameState): Generator<string, string[], void> {
       if (f.civId === civ.id) for (const co of f.cohorts) upkeep += cohortUpkeep(co);
     upkeep = Math.round(upkeep * pct(civMods(s, civ.id).upkeepPct));
     civ.gold += Math.round(gold * yf) - upkeep;
+    // an empty treasury does not pay the troops: the debt is not carried, but the army feels it
+    const unpaid = civ.gold < 0 ? -civ.gold : 0;
     if (civ.gold < 0) civ.gold = 0;
     // firearms burn powder each turn; a realm out of it fires at half
     const powder = powderNeed(s, civ.id);
     const cap0 = mine[0];
+    const wasUnpaid = civ.shortOf?.includes('pay');
     civ.shortOf = [];
+    // raiders and beasts live off the land: no treasury, no pay to miss
+    if (unpaid > 0 && upkeep > 0 && !civ.raiders) {
+      civ.shortOf.push('pay');
+      if (civ.isPlayer && !wasUnpaid)
+        events.push(
+          `The treasury is empty: ${Math.round(unpaid)} gold of the troops' pay went unpaid. Unpaid troops fight ${UNPAID_PENALTY}% weaker until the pay is met: raise income, or stand some formations down.`,
+        );
+    } else if (civ.isPlayer && wasUnpaid) events.push('The troops are paid again.');
     if (powder > 0 && cap0) {
       const have = marketStock(s, cap0).saltpeter ?? 0;
       if (have < powder) civ.shortOf.push('saltpeter');
@@ -1597,6 +1664,8 @@ function* endTurnSteps(s: GameState): Generator<string, string[], void> {
     const ev = realmEventTurn(s, me);
     if (ev) events.push(`A matter for the throne: ${ev}.`);
   }
+  events.push(...ageWarning(s));
+  events.push(...nearVictoryNews(s));
   events.push(...checkVictory(s));
   return events;
 }
@@ -2367,7 +2436,7 @@ function battleInputs(s: GameState, f: Formation, hex: number) {
       name: `${s.civs[f.civId].name} ${f.name}`,
       cohorts: f.cohorts,
       morale: formationMorale(f) + am.morale + commandLevel(s, f) * COMMAND.morale,
-      boost: led(s, f, dryPowder(s, f, boost(am, true, attHome))),
+      boost: unpaid(s, f, led(s, f, dryPowder(s, f, boost(am, true, attHome)))),
     },
     def: {
       name: defName,
@@ -2376,7 +2445,7 @@ function battleInputs(s: GameState, f: Formation, hex: number) {
         (df ? formationMorale(df) + (city ? 15 : 0) + commandLevel(s, df) * COMMAND.morale : 45) +
         dm.morale,
       boost: df
-        ? led(s, df, dryPowder(s, df, boost(dm, false, defHome)))
+        ? unpaid(s, df, led(s, df, dryPowder(s, df, boost(dm, false, defHome))))
         : boost(dm, false, defHome),
     },
     ctx: {
@@ -2485,6 +2554,19 @@ function led<T extends { melee: number; ranged: number; charge: number }>(
   return k === 1 ? b : { ...b, melee: b.melee * k, ranged: b.ranged * k, charge: b.charge * k };
 }
 
+/** % of strength troops lose while their pay goes unmet (the treasury at zero, upkeep above income) */
+export const UNPAID_PENALTY = 20;
+/** Unpaid troops fight worse: an army larger than the treasury can carry is weaker for it. */
+function unpaid<T extends { melee: number; ranged: number; charge: number }>(
+  s: GameState,
+  f: Formation,
+  b: T,
+): T {
+  if (!s.civs[f.civId].shortOf?.includes('pay')) return b;
+  const k = 1 - UNPAID_PENALTY / 100;
+  return { ...b, melee: b.melee * k, ranged: b.ranged * k, charge: b.charge * k };
+}
+
 /** Short of powder, a formation's firearms fire at half: its ranged strength drops by their share. */
 function dryPowder<T extends { ranged: number }>(s: GameState, f: Formation, b: T): T {
   if (!s.civs[f.civId].shortOf?.includes('saltpeter')) return b;
@@ -2529,6 +2611,59 @@ export function techCost(s: GameState, civ: Civ, id: string): number {
       ? -25
       : 0;
   return Math.max(1, Math.round(t.cost * ERA_COST[t.era] * pace(s) * pct(m.researchPct + fav + first)));
+}
+
+/**
+ * When the world is likely to enter its next age: the great people furthest along, and the turns
+ * its research needs to open the gate at its present pace. An estimate (it may change course),
+ * null when no one is on the way or the last age is reached.
+ */
+export function ageEta(s: GameState): { age: number; civId: number; turns: number } | null {
+  let wa = 1;
+  for (const c of s.civs) if (!c.independent && !c.raiders) wa = Math.max(wa, ageOf(c.techs));
+  const gate = TECHS[AGE_GATE[wa + 1]];
+  if (!gate) return null;
+  let best: { age: number; civId: number; turns: number } | null = null;
+  for (const civ of s.civs) {
+    if (!civ.alive || civ.independent || civ.raiders || ageOf(civ.techs) < wa) continue;
+    const per = civ.stats?.science ?? 0;
+    if (per <= 0) continue;
+    // the cheapest techs of the age still needed to open the gate, then the gate itself
+    const missing = Math.max(0, (gate.gate ?? 0) - knownInAge(civ, wa));
+    const open = TECH_LIST.filter(
+      t => t.era === wa && t.gate === undefined && !t.project && !civ.techs.includes(t.id),
+    )
+      .map(t => techCost(s, civ, t.id))
+      .sort((a, b) => a - b)
+      .slice(0, missing);
+    const need = open.reduce((a, b) => a + b, 0) + techCost(s, civ, gate.id) - civ.science;
+    const turns = Math.max(1, Math.ceil(need / per));
+    if (!best || turns < best.turns) best = { age: wa + 1, civId: civ.id, turns };
+  }
+  return best;
+}
+
+/**
+ * Tell the player the next age is near (about ten turns, then about three) while a Tome of
+ * theirs is unfinished: its major buff is lost if not bought before the Tome closes.
+ */
+function ageWarning(s: GameState): string[] {
+  const me = player(s);
+  const eta = ageEta(s);
+  if (!eta || !me.alive) return [];
+  const at = eta.turns <= 3 ? 3 : eta.turns <= 10 ? 10 : 0;
+  if (!at) return [];
+  if (s.ageWarned?.age === eta.age && s.ageWarned.at <= at) return [];
+  s.ageWarned = { age: eta.age, at };
+  const who = eta.civId === me.id ? 'You' : `The ${s.civs[eta.civId].name}`;
+  const tome = me.culture.tome;
+  const risk =
+    tome && tome.major !== 'bought'
+      ? ` Your Tome's major buff is lost if it is not won before the Tome closes.`
+      : '';
+  return [
+    `The ${ERAS[eta.age]} age is near: ${who} may open it in about ${eta.turns} turn${eta.turns === 1 ? '' : 's'}.${risk}`,
+  ];
 }
 
 /** What to research next: the player's goal path, else (AI) a pick that suits its plans. */

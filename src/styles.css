@@ -3565,3 +3565,23 @@ input.rename {
   font-weight: 700;
   opacity: 1;
 }
+
+/* a rival's ambition: the route to victory it has set itself */
+.w-tag.ambition {
+  border-style: dashed;
+  font-style: italic;
+}
+.rival-plans {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+/* the governor's standing order for a settlement */
+.role-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.role-pick select {
+  min-height: 40px;
+}

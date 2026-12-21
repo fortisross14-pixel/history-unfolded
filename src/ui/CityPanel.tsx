@@ -1,6 +1,7 @@
 import { colonyLimits, promoteInfo } from '../engine/colonies.ts';
 import { WONDERS } from '../data/wonders.ts';
 import { wonderCost, wondersIn } from '../engine/wonders.ts';
+import { CITY_ROLES, type CityRole } from '../engine/game.ts';
 import { CONVERT_TURNS, faithById } from '../engine/faith.ts';
 import { governorOf } from '../engine/dynasty.ts';
 import { Icon } from './icons.tsx';
@@ -80,6 +81,7 @@ export function CityPanel({
   onRename,
   onCrew,
   onAuto,
+  onRole,
   onWonder,
   onPromote,
 }: {
@@ -94,6 +96,7 @@ export function CityPanel({
   onRename?: (name: string) => void;
   onCrew?: (kind: 'workers' | 'engineers') => void;
   onAuto?: (on: boolean) => void;
+  onRole?: (role: CityRole | null) => void;
   onWonder?: () => void;
   onPromote?: () => void;
 }) {
@@ -315,6 +318,23 @@ export function CityPanel({
                   onChange={e => onAuto(e.target.checked)}
                 />{' '}
                 Governor plans
+              </label>
+            )}
+            {onRole && c.auto && (
+              <label className="role-pick" title="What the governor builds this settlement for">
+                <span className="muted small">Role</span>{' '}
+                <select
+                  value={c.role ?? ''}
+                  onChange={e => onRole((e.target.value || null) as CityRole | null)}
+                  aria-label="Governor's role for this settlement"
+                >
+                  <option value="">As the empire</option>
+                  {(Object.keys(CITY_ROLES) as CityRole[]).map(k => (
+                    <option key={k} value={k} title={CITY_ROLES[k].note}>
+                      {CITY_ROLES[k].name}
+                    </option>
+                  ))}
+                </select>
               </label>
             )}
           </div>

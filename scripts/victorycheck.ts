@@ -31,6 +31,24 @@ const toAge = (techs: string[], age: number) => {
   for (let a = 2; a <= age; a++) if (!techs.includes(AGE_GATE[a])) techs.push(AGE_GATE[a]);
 };
 const great = (s: GameState) => s.civs.filter(c => c.alive && !c.independent);
+/** The late works the dominance victories ask for besides a share: a late wonder, a Stock Exchange. */
+const capstones = (s: GameState, civ: { id: number }) => {
+  const st = s.formations.find(f => f.civId === civ.id && f.kind === 'settlers');
+  if (st) foundCity(s, st.id);
+  const c = s.cities.find(x => x.civId === civ.id)!;
+  s.wonders = [
+    ...(s.wonders ?? []),
+    {
+      id: s.wonders?.length ? 'admiralty' : 'house-of-printing',
+      cityId: c.id,
+      civId: civ.id,
+      turn: s.turn,
+    },
+  ];
+  const d = s.districts.find(x => x.cityId === c.id)!;
+  const at = d.slots.findIndex(x => !x.type || x.type === 'houses');
+  d.slots[at] = { type: 'stock-exchange', built: true, progress: 0, paid: true };
+};
 
 // ---- opening by age
 {
@@ -61,6 +79,8 @@ const great = (s: GameState) => s.civs.filter(c => c.alive && !c.independent);
   const rival = great(s).find(c => !c.isPlayer)!;
   for (const c of s.civs) c.stats = { gdp: 100, culture: 10 };
   rival.stats = { gdp: 100 * s.civs.length, culture: 10 };
+  check(!progress(s, rival, 'economic').met, 'half the world GDP is not enough without a Stock Exchange');
+  capstones(s, rival);
   check(progress(s, rival, 'economic').met, 'a people making half the world GDP meets the goal');
   const news = checkVictory(s);
   check(!s.holding?.economic, 'but not before it reaches the Renaissance');
@@ -89,6 +109,9 @@ const great = (s: GameState) => s.civs.filter(c => c.alive && !c.independent);
   toAge(me.techs, 4);
   for (const c of s.civs) c.stats = { gdp: 100, culture: 10 };
   me.stats = { gdp: 100, culture: 1000 };
+  checkVictory(s);
+  check(!s.holding?.cultural, 'most of the culture is not enough without a late wonder');
+  capstones(s, me);
   checkVictory(s);
   check(s.holding?.cultural?.civId === me.id, 'the player holds Cultural domination');
   s.turn += 5;

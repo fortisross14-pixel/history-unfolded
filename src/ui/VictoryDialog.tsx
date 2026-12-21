@@ -1,4 +1,6 @@
-import { score, turnLimitOf } from '../engine/game.ts';
+import { ageEta, score, turnLimitOf } from '../engine/game.ts';
+import { ERAS } from '../data/techs.ts';
+import { ambitionOf } from '../engine/ambition.ts';
 import type { GameState } from '../engine/types.ts';
 import { Ico, InfoButton } from './bits.tsx';
 import { goalText, holdLeft, isOpen, opensText, progress, VICTORIES, victoryOn } from '../engine/victory.ts';
@@ -18,6 +20,8 @@ const short = (t: string) =>
     .replace(/^(\d+) rival peoples? remains?/, '$1 rivals left')
     .replace(/^League of (\d+) holds (\d+)% of the world's people/, 'League $1 · $2%')
     .replace(', but you are not its largest member', ' · not largest')
+    .replace(', no late wonder yet', ' · no late wonder')
+    .replace(', no Stock Exchange yet', ' · no Stock Exchange')
     .replace(/ Industrial techs, /, ' techs · ')
     .replace(/ national projects/, ' projects');
 
@@ -27,6 +31,12 @@ export function VictoryDialog({ game, onClose }: { game: GameState; onClose: () 
   const rivals = game.civs.filter(c => c.alive && !c.independent && !c.isPlayer);
   const limit = turnLimitOf(game);
   const best = rivals.slice().sort((a, b) => score(game, b.id) - score(game, a.id))[0];
+  const eta = ageEta(game);
+  // only peoples the player has met are named with their plans
+  const plans = rivals
+    .filter(c => me.met?.includes(c.id) ?? true)
+    .map(c => ({ c, a: ambitionOf(c) }))
+    .filter(x => x.a);
   return (
     <div className="modal-back" onClick={onClose}>
       <div
@@ -57,6 +67,26 @@ export function VictoryDialog({ game, onClose }: { game: GameState; onClose: () 
             <InfoButton label="Why the coalition">
               {game.coalition.against === me.id ? 'You' : 'They'} {game.coalition.reason}.
             </InfoButton>
+          </p>
+        )}
+        {eta && (
+          <p className="small">
+            <Ico name="end-turn" fallback="⌛" size={14} /> <b>{ERAS[eta.age]} age</b> in about{' '}
+            {eta.turns} turn{eta.turns === 1 ? '' : 's'} (
+            {eta.civId === me.id ? 'you lead' : `${game.civs[eta.civId].name} lead`}){' '}
+            <InfoButton label="About the next age">
+              An estimate from the leader's research. When the world enters a new age, open Tomes
+              close a few turns later: an unbought major buff is lost.
+            </InfoButton>
+          </p>
+        )}
+        {plans.length > 0 && (
+          <p className="small rival-plans">
+            {plans.map(({ c, a }) => (
+              <span key={c.id} className="w-tag ambition" title={a!.note}>
+                {c.name}: {a!.name}
+              </span>
+            ))}
           </p>
         )}
         <div className="victory-list">

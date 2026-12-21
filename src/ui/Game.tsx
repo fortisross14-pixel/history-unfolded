@@ -43,6 +43,7 @@ import {
   orderMove,
   automate,
   automateCity,
+  setCityRole,
   planPath,
   player,
   previewBattle,
@@ -408,10 +409,19 @@ export function Game({
    * What is still to do this turn: choose research, give idle cities something to build, order
    * units. Nothing opens by itself; the turn box walks through this list.
    */
-  type Todo = { key: string; label: string; go: () => void };
+  /** `blocking`: a decision of weight the turn must not make for the player */
+  type Todo = { key: string; label: string; go: () => void; blocking?: boolean };
   const todo = (): Todo[] => {
     const out: Todo[] = [];
     const mine = game.cities.filter(c => c.civId === me.id);
+    // a house in revolt: which side the throne takes is never chosen by ending the turn
+    if (me.civilWar?.pending)
+      out.push({
+        key: 'civil-war',
+        label: 'Civil war: choose your side',
+        go: () => setDialog({ kind: 'dynasties' }),
+        blocking: true,
+      });
     if (!me.researching && mine.length && availableTechs(me).length)
       out.push({
         key: 'research',
@@ -454,6 +464,7 @@ export function Game({
         key: 'event',
         label: `Decide: ${ev.title}`,
         go: () => setDialog({ kind: 'realm-event' }),
+        blocking: true,
       });
     if (me.trinkets.length)
       out.push({
@@ -550,6 +561,13 @@ export function Game({
   const [endLocked, setEndLocked] = useState(false);
   const doEndTurn = () => {
     if (busy || endLock.current) return;
+    // a matter for the throne is put to the player, never answered by a tap on End turn
+    const must = todo().find(x => x.blocking);
+    if (must) {
+      toast(`${must.label} before the turn ends.`, true);
+      must.go();
+      return;
+    }
     endLock.current = true;
     setEndLocked(true);
     setBusy(true);
@@ -1416,6 +1434,7 @@ export function Game({
             onGovernor={id => report(assignGovernor(game, me.id, selCity.id, id) as Result)}
             onRename={n => report(renameCity(game, selCity.id, n))}
             onAuto={on => report(automateCity(game, selCity.id, on))}
+            onRole={role => report(setCityRole(game, selCity.id, role))}
             onWonder={() => setDialog({ kind: 'wonders', cityId: selCity.id })}
             onPromote={() =>
               report(promoteColony(game, selCity.id, territoryRadius(game, me.id)) as Result)

@@ -137,6 +137,26 @@ export function SettingsDialog({
           />
           <span className="muted small">{Math.round(s.effects * 100)}%</span>
         </div>
+        {(
+          [
+            ['music', 'Music'],
+            ['ambience', 'Ambience'],
+          ] as const
+        ).map(([k, label]) => (
+          <div className="setting" key={k}>
+            <span>{label}</span>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.1}
+              value={s[k]}
+              onChange={e => set({ [k]: Number(e.target.value) })}
+              aria-label={`${label} volume`}
+            />
+            <span className="muted small">{Math.round(s[k] * 100)}%</span>
+          </div>
+        ))}
         {choice(
           'Autosave',
           s.autosave,

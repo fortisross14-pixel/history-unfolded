@@ -57,6 +57,7 @@ import {
   ledgerOf,
   newProposal,
   opinion,
+  capitulationProblem,
 } from './diplomacy.ts';
 import { DEPOSITS, GOODS } from '../data/goods.ts';
 import {
@@ -1684,6 +1685,14 @@ function aiDiplomacy(s: GameState, civ: Civ, rng: Rng) {
       theirDead > myDead * 1.4 + 300 ||
       (w.taken?.[civ.id] ?? 0) > (w.taken?.[o.id] ?? 0) ||
       mineP > militaryPower(s, o.id) * 1.6;
+    // a great people beaten flat is made to yield rather than hunted to its last town
+    if (!o.isPlayer && winning && !capitulationProblem(s, civ.id, o.id)) {
+      const terms = { give: {}, get: {}, peace: true, capitulate: true };
+      if (evaluateOffer(s, civ.id, o.id, terms).accept) {
+        executeOffer(s, civ.id, o.id, terms);
+        continue;
+      }
+    }
     if (o.isPlayer && winning && !losing && length >= 12 && !pending && length % 6 === 0) {
       const theirs = s.cities.filter(c => c.civId === o.id);
       const near = theirs

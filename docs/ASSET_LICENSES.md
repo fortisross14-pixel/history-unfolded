@@ -33,6 +33,13 @@ The fonts are prebuilt WOFF2 subsets from the packages, unchanged by this projec
 
 There is no repository-wide license grant in this checkout. Keep project ownership separate from third-party permissions. Screenshots inherit the rights of visible art.
 
+## Sound
+
+All sound is synthesized at run time by `src/ui/sound.ts` with the Web Audio API: oscillators,
+filtered noise and a generative score written for this game. No recording, sample library,
+sound font or third-party composition is used or shipped, so there is nothing to license or
+attribute. Added 21 Dec 2026; rights evidence: the source file itself.
+
 ## Development environment
 
 The lockfile records exact package versions and transitive licenses. At this revision the direct development tools are TypeScript 7.0.2 and Playwright 1.63.0 (Apache-2.0), Vite 8.1.5, @vitejs/plugin-react 6.0.4, Prettier 3.9.10 and the Node, React, React DOM and Three.js type packages (MIT). These tools do not ship as executables with the game. Blender, Inkscape, GIMP, ImageMagick and Chromium are separate local tools. Do not bundle the tools or their sample assets without a separate review. See [studio research](STUDIO_RESEARCH.md).

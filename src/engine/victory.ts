@@ -7,6 +7,7 @@
 import { ageOf, ERAS, TECH_LIST, TECHS } from '../data/techs.ts';
 import { WONDERS } from '../data/wonders.ts';
 import { alliesOf } from './diplomacy.ts';
+import { ALL_STAGES, doneProjects, stagesDone } from './projects.ts';
 import { speedOf } from './speed.ts';
 import type { Civ, GameState } from './types.ts';
 
@@ -106,7 +107,7 @@ export const VICTORIES: VictoryInfo[] = [
     id: 'scientific',
     name: 'Scientific',
     opensAt: 5,
-    goal: 'Know every Industrial tech, then complete three national projects: Great Observatory, Transcontinental Telegraph, First Powered Flight.',
+    goal: 'Research and build three national projects, each in three stages across your settlements: Great Observatory, Transcontinental Telegraph, First Powered Flight.',
     hold: 0,
   },
 ];
@@ -137,11 +138,13 @@ export function progress(
   switch (kind) {
     case 'conquest': {
       const start = s.civs.filter(c => !c.independent).length - 1;
-      const left = great(s).filter(c => c.id !== civ.id).length;
+      // a protectorate has yielded: it is out of the race until it rises again
+      const left = great(s).filter(c => c.id !== civ.id && c.overlord === undefined).length;
+      const held = great(s).filter(c => c.overlord === civ.id).length;
       return {
         value: start ? 1 - left / start : 1,
         met: left === 0,
-        text: `${left} rival ${left === 1 ? 'people remains' : 'peoples remain'}`,
+        text: `${left} rival ${left === 1 ? 'people remains' : 'peoples remain'}${held ? ` (${held} yielded to you)` : ''}`,
       };
     }
     case 'cultural': {
@@ -180,13 +183,14 @@ export function progress(
       };
     }
     case 'scientific': {
-      const done = PROJECTS.filter(p => civ.techs.includes(p.id)).length;
+      const done = doneProjects(civ).length;
       const ind = TECH_LIST.filter(t => t.era === 5 && !t.project);
       const known = ind.filter(t => civ.techs.includes(t.id)).length;
+      const stages = Math.floor(stagesDone(s, civ));
       return {
-        value: (known / ind.length) * 0.4 + (done / PROJECTS.length) * 0.6,
+        value: (known / ind.length) * 0.3 + (stagesDone(s, civ) / ALL_STAGES) * 0.7,
         met: done === PROJECTS.length,
-        text: `${known}/${ind.length} Industrial techs, ${done}/${PROJECTS.length} national projects`,
+        text: `${known}/${ind.length} Industrial techs, ${done}/${PROJECTS.length} national projects (${stages}/${ALL_STAGES} stages)`,
       };
     }
   }
@@ -292,7 +296,7 @@ export function lessonOf(s: GameState): { fact: string; advice: string } | null 
       return {
         fact: `The ${w.name} finished the three national projects; you knew ${known} of ${ind.length} Industrial techs.`,
         advice:
-          'Next time build schools and universities earlier, and watch their projects in the Victory screen.',
+          'Next time build schools and universities earlier, and strike at the settlement building their next stage: a siege halts it, a capture loses it.',
       };
     }
     case 'conquest':

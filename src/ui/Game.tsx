@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { RealmList } from './RealmList.tsx';
+import { nextProject, stageProblem, startStage } from '../engine/projects.ts';
 import { createPortal } from 'react-dom';
 import { fx, reducedMotion } from '../render/fx.ts';
-import { isMuted, setMuted, sound } from './sound.ts';
+import { isMuted, setAge, setMuted, setScene, sound } from './sound.ts';
 import { difficultyOf } from '../engine/difficulty.ts';
 import { lessonOf, VICTORY } from '../engine/victory.ts';
 import { VictoryDialog } from './VictoryDialog.tsx';
@@ -10,7 +12,7 @@ import { CrisisDialog } from './CrisisDialog.tsx';
 import { StatsChart, StatsDialog } from './StatsDialog.tsx';
 import { CRISIS } from '../engine/crises.ts';
 import { milestone, Milestone, ReportHeading } from './Folio.tsx';
-import { TECHS } from '../data/techs.ts';
+import { ageOf, TECHS } from '../data/techs.ts';
 import type { BattleReport } from '../engine/combat.ts';
 import {
   availableTechs,
@@ -73,7 +75,15 @@ import { Minimap } from './Minimap.tsx';
 import { EmpireDialog, type EmpireTab } from './EmpireDialog.tsx';
 import { FaithDialog } from './FaithDialog.tsx';
 import { WhyPop } from './WhyPop.tsx';
-import { GUIDE, guideSeen, guideStep, startGuide, type GuideStep } from './guide.ts';
+import {
+  guideNews,
+  guideOf,
+  guideSeen,
+  guideStep,
+  startGuide,
+  startStarter,
+  type GuideStep,
+} from './guide.ts';
 import { CodexDialog } from './CodexDialog.tsx';
 import { whyCulture, whyGold, whyScience } from '../engine/breakdown.ts';
 import { SettingsDialog } from './SettingsDialog.tsx';
@@ -266,6 +276,7 @@ export function Game({
   const sideRef = useRef<HTMLElement>(null);
   const turnRef = useRef<HTMLDivElement>(null);
   const [insets, setInsets] = useState<Insets>({ top: 0, right: 0, bottom: 0, left: 0 });
+  const listRef = useRef<HTMLElement>(null);
   // the map keeps the selected thing in the part of the screen the interface leaves free
   useLayoutEffect(() => {
     const vw = window.innerWidth,
@@ -273,6 +284,9 @@ export function Game({
     const top = topRef.current?.getBoundingClientRect().bottom ?? 0;
     const side = sideRef.current?.getBoundingClientRect();
     const turn = turnRef.current?.getBoundingClientRect();
+    // the tablet's realm list, when docked beside the map
+    const list = listRef.current?.getBoundingClientRect();
+    const docked = !!list && list.width > 0 && list.right > 10 && list.left >= -1;
     const phone = vw < 700;
     const hasPanel = !!side && side.height > 20;
     const next: Insets = {
@@ -281,9 +295,14 @@ export function Game({
       bottom: Math.round(
         phone && hasPanel ? vh - Math.min(side!.top, turn?.top ?? vh) : turn ? vh - turn.top : 0,
       ),
-      left: 0,
+      left: docked ? Math.round(list!.right) : 0,
     };
-    if (next.top !== insets.top || next.right !== insets.right || next.bottom !== insets.bottom)
+    if (
+      next.top !== insets.top ||
+      next.right !== insets.right ||
+      next.bottom !== insets.bottom ||
+      next.left !== insets.left
+    )
       setInsets(next);
   });
   // the first centring happened before the panels were measured: redo it once they are
@@ -352,14 +371,43 @@ export function Game({
   // the guided first game: started for a new game, ticked by the game itself
   useEffect(() => {
     if (game.turn === 1 && !game.guide) {
-      startGuide(game, me.id);
+      if (game.settings.starter) startStarter(game, me.id);
+      else startGuide(game, me.id);
       bump();
     }
   }, []);
+  // the score plays in the player's age; the bed follows what is selected
+  useEffect(() => {
+    setAge(ageOf(me.techs));
+    const at =
+      sel?.kind === 'city'
+        ? 'town'
+        : sel?.kind === 'formation'
+          ? game.formations.find(f => f.id === sel.id)?.kind === 'fleet'
+            ? 'sea'
+            : 'land'
+          : 'land';
+    setScene(at);
+  });
+  // the first touch wakes the audio (browsers start it silent)
+  useEffect(() => {
+    const wake = () => sound.wake();
+    window.addEventListener('pointerdown', wake, { once: true });
+    window.addEventListener('keydown', wake, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('keydown', wake);
+    };
+  }, []);
+  // what a finished chapter changed, told once
+  useEffect(() => {
+    for (const t of guideNews(game, me.id)) toast(t);
+  });
   useEffect(() => {
     if (dialog?.kind === 'peoples' || dialog?.kind === 'victory') guideSeen(game, dialog.kind);
   }, [dialog]);
   const guide = guideStep(game, me.id);
+  const siteTurn = useRef(-1);
   const showGuide = (what: GuideStep['show']) => {
     const mineCities = game.cities.filter(c => c.civId === me.id).sort((a, b) => b.pop - a.pop);
     const pick = (kind: string) => game.formations.find(f => f.civId === me.id && f.kind === kind);
@@ -380,7 +428,26 @@ export function Game({
       setSel({ kind: 'city', id: c.id });
       focus(c.hex);
       if (what === 'city-dialog') setDialog({ kind: 'city', cityId: c.id, tab: 'districts' });
-    } else setDialog({ kind: what } as Dialog);
+    } else if (what === 'sites') {
+      // the two founding sites in turn, with the settlers selected to send there
+      const sites = game.guide?.starter?.sites ?? [];
+      const f = pick('settlers');
+      if (!sites.length) return;
+      siteTurn.current = (siteTurn.current + 1) % sites.length;
+      const h = sites[siteTurn.current];
+      if (f) setSel({ kind: 'formation', id: f.id });
+      focus(h);
+      toast(
+        siteTurn.current === 0
+          ? 'The fields: the most food. Tap the hex to send your settlers.'
+          : 'The hills: stone, ore and quarries. Tap the hex to send your settlers.',
+      );
+    } else if (what === 'camp') {
+      const h = game.guide?.starter?.camp;
+      if (h !== undefined) focus(h);
+      else toast('The camp appears once you have met a neighbour.');
+    } else if (what === 'goods') setDialog({ kind: 'goods' } as Dialog);
+    else setDialog({ kind: what } as Dialog);
   };
   /** Take the player to what a piece of news is about. */
   const go = (t: NewsTarget) => {
@@ -466,6 +533,20 @@ export function Game({
         go: () => setDialog({ kind: 'realm-event' }),
         blocking: true,
       });
+    // the next stage of a national project, ready to start somewhere
+    const proj = nextProject(me);
+    if (proj && !me.project && me.techs.includes(proj.id)) {
+      const host = mine.find(c => !stageProblem(game, c.id));
+      if (host)
+        out.push({
+          key: 'project',
+          label: `Start the ${proj.name}, stage ${(me.projectStage ?? 0) + 1}`,
+          go: () => {
+            setSel({ kind: 'city', id: host.id });
+            focus(host.hex);
+          },
+        });
+    }
     if (me.trinkets.length)
       out.push({
         key: 'trinkets',
@@ -676,7 +757,13 @@ export function Game({
         if (d.lost) fx.float(hex, `−${d.lost}`, d.broke ? '#ffd166' : '#ff9b85');
         if (a.lost) fx.float(from, `−${a.lost}`, a.broke ? '#ffd166' : '#ff9b85');
         fx.shake(0.35 + Math.min(0.45, (a.lost + d.lost) / 900));
-        sound.clash();
+        sound.battle(
+          isWaterHex(game, hex)
+            ? 'naval'
+            : game.cities.some(c => c.hex === hex)
+              ? 'siege'
+              : 'melee',
+        );
         if (game.cities.some(c => c.hex === hex && c.civId === me.id)) {
           fx.float(hex, '★', '#ffe08a', 0.45);
           setTimeout(() => sound.capture(), 350);
@@ -1089,7 +1176,7 @@ export function Game({
           {guide && (
             <div className="guide-card" role="note" aria-label="Guide">
               <small className="muted">
-                {guide.n}/{GUIDE.length}
+                {guide.n}/{guideOf(game).length}
               </small>
               <b>{guide.step.title}</b>
               <span>{guide.step.hint}</span>
@@ -1104,7 +1191,7 @@ export function Game({
                     bump();
                   }}
                 >
-                  Hide
+                  {game.guide?.starter ? 'Skip tutorial' : 'Hide'}
                 </button>
               </span>
             </div>
@@ -1340,6 +1427,24 @@ export function Game({
         ]}
       />
 
+      <RealmList
+        game={game}
+        civId={me.id}
+        todos={todos}
+        selected={sel as never}
+        paneRef={listRef}
+        onCity={id => {
+          const c = game.cities.find(x => x.id === id)!;
+          setSel({ kind: 'city', id });
+          focus(c.hex);
+        }}
+        onFormation={id => {
+          const f = game.formations.find(x => x.id === id)!;
+          setSel({ kind: 'formation', id });
+          focus(f.hex);
+        }}
+      />
+
       <aside className={`side ${sheetOpen ? '' : 'peek'} ${sel ? 'has-sel' : ''}`} ref={sideRef}>
         {sel && (
           <div className="side-bar">
@@ -1441,6 +1546,7 @@ export function Game({
             onAuto={on => report(automateCity(game, selCity.id, on))}
             onRole={role => report(setCityRole(game, selCity.id, role))}
             onWonder={() => setDialog({ kind: 'wonders', cityId: selCity.id })}
+            onStage={() => report(startStage(game, selCity.id))}
             onPromote={() =>
               report(promoteColony(game, selCity.id, territoryRadius(game, me.id)) as Result)
             }
@@ -1875,6 +1981,7 @@ export function Game({
             focus(c.hex);
           }}
           onBattle={b => setDialog({ kind: 'battle', report: b.report, record: b })}
+          onAct={report}
           onFormation={id => {
             const f = game.formations.find(x => x.id === id)!;
             setDialog(null);
@@ -1919,6 +2026,7 @@ export function Game({
           game={game}
           civId={me.id}
           onClose={() => setDialog(null)}
+          onAct={r => report(r as Result)}
           onDeal={(id, o) => {
             const r = proposeDeal(game, me.id, id, o);
             reportDecision({ ok: r.ok, msg: r.msg } as Result);

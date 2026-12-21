@@ -1,0 +1,118 @@
+/*
+ * The tablet's master list (RealmList.tsx). Hidden on phones and on mouse screens. Landscape
+ * tablets keep it docked at the left beside the map; portrait tablets slide it in with the
+ * Realm button. Rows are 48 px high for the thumb.
+ */
+.realm-list,
+.realm-list-toggle {
+  display: none;
+}
+
+@media (pointer: coarse) and (min-width: 700px) {
+  .realm-list {
+    display: block;
+    position: fixed;
+    z-index: 8;
+    left: calc(env(safe-area-inset-left, 0px));
+    top: 52px;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    width: 248px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 6px 8px 10px;
+    background: rgba(250, 243, 226, 0.97);
+    border: 1px solid var(--edge, #b89c6a);
+    border-left: none;
+    border-radius: 0 10px 10px 0;
+    box-shadow: 2px 0 10px rgba(0, 0, 0, 0.18);
+  }
+  .realm-list h3 {
+    margin: 10px 4px 4px;
+    font-size: 0.8rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-soft, #6b5236);
+  }
+  .realm-list .rl-row {
+    display: flex;
+    width: 100%;
+    min-height: 48px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 10px;
+    margin: 0 0 2px;
+    text-align: left;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    touch-action: manipulation;
+  }
+  .realm-list .rl-row.on {
+    background: rgba(201, 162, 74, 0.22);
+    border-color: var(--gold, #c9a24a);
+  }
+  .realm-list .rl-row.urgent {
+    border-color: #a33;
+    font-weight: 600;
+  }
+  .realm-list .rl-row:focus-visible {
+    outline: 3px solid var(--gold, #c9a24a);
+    outline-offset: 1px;
+  }
+  .realm-list .rl-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .realm-list .rl-meta {
+    flex: none;
+    font-size: 0.82rem;
+    color: var(--ink-soft, #6b5236);
+    font-variant-numeric: tabular-nums;
+  }
+  /* the guide card, the map tools and the minimap sit beside the list, not under it */
+  .game .minimap-box,
+  .game .minimap-box.minimap-dock {
+    left: calc(260px + env(safe-area-inset-left, 0px)) !important;
+  }
+}
+
+/* portrait tablets: a pane that slides in over the map */
+@media (pointer: coarse) and (min-width: 700px) and (orientation: portrait) {
+  .realm-list {
+    transform: translateX(-105%);
+    transition: transform 0.2s ease;
+    width: min(320px, 70vw);
+    z-index: 12;
+  }
+  .realm-list.open {
+    transform: none;
+  }
+  .realm-list-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    position: fixed;
+    z-index: 13;
+    left: calc(12px + env(safe-area-inset-left, 0px));
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    min-height: 44px;
+    padding: 6px 12px;
+    border-radius: 22px;
+    background: rgba(250, 243, 226, 0.97);
+    border: 1px solid var(--edge, #b89c6a);
+  }
+  .game .minimap-box.minimap-dock {
+    left: calc(84px + env(safe-area-inset-left, 0px)) !important;
+  }
+  .game .minimap-box.guide-box {
+    left: calc(108px + env(safe-area-inset-left, 0px)) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .realm-list {
+    transition: none !important;
+  }
+}

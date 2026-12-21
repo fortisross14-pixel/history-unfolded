@@ -524,6 +524,14 @@ function LeaderTags({ game, civId, them }: { game: GameState; civId: number; the
           {ambition.name}
         </span>
       )}
+      {c.overlord !== undefined && (
+        <span
+          className="w-tag intent-war"
+          title="They yielded after a lost war: out of the Conquest race, paying tribute, until they rise again"
+        >
+          Protectorate of {c.overlord === civId ? 'you' : `the ${game.civs[c.overlord].name}`}
+        </span>
+      )}
       {intent.level !== 'war' && (
         <span className={`w-tag intent intent-${intent.level}`} title={intent.reasons.join('\n')}>
           {intent.label}

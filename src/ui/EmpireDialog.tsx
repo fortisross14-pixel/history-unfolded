@@ -1,7 +1,15 @@
 import { WONDERS } from '../data/wonders.ts';
 import { faithById } from '../engine/faith.ts';
 import { useState } from 'react';
-import { commanderOf, formationStrength, militaryPower, strengthText } from '../engine/game.ts';
+import {
+  commanderOf,
+  formationStrength,
+  militaryPower,
+  strengthText,
+  type Result,
+} from '../engine/game.ts';
+import { createGroup, groupsOf } from '../engine/armyGroups.ts';
+import { ArmyGroups } from './ArmyGroups.tsx';
 import { Badge, CivBadge } from './Badge.tsx';
 import './r4-health.css';
 import {
@@ -48,6 +56,7 @@ export function EmpireDialog({
   onCity,
   onFormation,
   onBattle,
+  onAct,
   onClose,
   tab: startTab,
 }: {
@@ -58,10 +67,14 @@ export function EmpireDialog({
   onFormation: (id: number) => void;
   /** open a battle from the Battles list */
   onBattle?: (b: BattleRecord) => void;
+  /** army group actions: their result is shown and the screen redrawn */
+  onAct?: (r: Result) => void;
   onClose: () => void;
 }) {
   const tab: Tab = startTab ?? 'cities';
   const [q, setQ] = useState('');
+  // armies ticked to form a group
+  const [picked, setPicked] = useState<number[]>([]);
   const known = game.civs[civId].explored;
   const mine = game.cities.filter(c => c.civId === civId).sort((a, b) => b.pop - a.pop);
   const troops = game.formations
@@ -229,6 +242,24 @@ export function EmpireDialog({
           </div>
         )}
 
+        {tab === 'land' && onAct && <ArmyGroups game={game} civId={civId} onAct={onAct} />}
+        {tab === 'land' && onAct && picked.length > 0 && (
+          <div className="row group-bar">
+            <button
+              disabled={picked.length < 2}
+              onClick={() => {
+                onAct(createGroup(game, civId, picked));
+                setPicked([]);
+              }}
+            >
+              Group {picked.length} {picked.length === 1 ? 'army' : 'armies'}
+            </button>
+            <button className="small" onClick={() => setPicked([])}>
+              Clear
+            </button>
+            {picked.length < 2 && <span className="muted small">Tick one more army.</span>}
+          </div>
+        )}
         {(tab === 'land' || tab === 'sea') && (
           <div className="stats-table-wrap">
             <table className="stats-table empire-table troop-table">
@@ -249,6 +280,20 @@ export function EmpireDialog({
                 {shown.map(f => (
                   <tr key={f.id} className="go" onClick={() => onFormation(f.id)}>
                     <td className="troop-name">
+                      {tab === 'land' && onAct && f.kind === 'army' && (
+                        <input
+                          type="checkbox"
+                          className="pick"
+                          aria-label={`Pick ${f.name} for a group`}
+                          checked={picked.includes(f.id)}
+                          onClick={e => e.stopPropagation()}
+                          onChange={e =>
+                            setPicked(p =>
+                              e.target.checked ? [...p, f.id] : p.filter(x => x !== f.id),
+                            )
+                          }
+                        />
+                      )}
                       <UnitPortrait
                         sprite={formationSprite(f)}
                         art={formationArtKey(f)}
@@ -302,7 +347,11 @@ export function EmpireDialog({
                       {f.moves}/{formationMoves(f)}
                     </td>
                     <td>
-                      {f.auto === 'crew' ? (
+                      {groupsOf(civ).find(g => g.members.includes(f.id)) ? (
+                        <span className="w-tag">
+                          {groupsOf(civ).find(g => g.members.includes(f.id))!.name}
+                        </span>
+                      ) : f.auto === 'crew' ? (
                         'Automated'
                       ) : f.auto === 'explore' ? (
                         'Exploring'

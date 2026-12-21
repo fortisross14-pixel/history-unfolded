@@ -10,11 +10,14 @@ import './r4-yields.css';
 import { WhyPop } from './WhyPop.tsx';
 import { whyRealmGood } from '../engine/breakdown.ts';
 import { CodexDialog } from './CodexDialog.tsx';
+import { TradeOrders } from './TradeOrders.tsx';
 
 interface Props {
   game: GameState;
   civId: number;
   onDeal: (to: number, o: Offer) => void;
+  /** standing order changes: their result is shown */
+  onAct?: (r: { ok: boolean; msg: string }) => void;
   onClose: () => void;
 }
 
@@ -23,7 +26,7 @@ interface Props {
  * comforts use, what trade deals bring or take, and the store. A surplus can be sold by the
  * turn to a people at peace.
  */
-export function GoodsDialog({ game, civId, onDeal, onClose }: Props) {
+export function GoodsDialog({ game, civId, onDeal, onAct, onClose }: Props) {
   const ledger = ledgerOf(game, civId);
   const me = game.civs[civId];
   const partners = game.civs.filter(
@@ -277,6 +280,17 @@ export function GoodsDialog({ game, civId, onDeal, onClose }: Props) {
               <button onClick={() => setSelling(null)}>Cancel</button>
             </div>
           </div>
+        )}
+        {onAct && (
+          <TradeOrders
+            game={game}
+            civId={civId}
+            goods={Object.keys(GOODS).filter(g => g !== 'electricity' || ledger[g])}
+            onAct={r => {
+              onAct(r);
+              setV(v => v + 1);
+            }}
+          />
         )}
         <p className="muted small">
           <Chip icon="gold" n={Math.floor(me.gold)} title="Your gold" />

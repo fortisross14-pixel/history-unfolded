@@ -1408,10 +1408,61 @@ Turn time in Node on the quick six-people campaign fell from 108 ms mean and 518
 55 and 182. All engine checks, the save, desktop, phone and tablet walkthroughs pass.
 
 **Still provisional.** No real phone was measured: frame rate, heat, memory and tap counts are
-open. Balance rests on few seeds and on proxies. Not done from the audit: tablet master/detail
-layouts, a guided starter campaign, new sound, capitulation for conquest, staged national
-projects, trade standing orders, army groups, and the AI still plans paths over unseen land as
-the player's own orders do.
+open. Balance rests on few seeds and on proxies. The rest of the audit is in 12ad.
+
+## 12ad. Commercial readiness audit, part two (as built)
+
+- **Planning over seen land only.** `planPath` takes an unexplored hex for open ground (open sea
+  for a fleet) at one move, whatever it is, and a march re-plans once it sees; the same for
+  rivals and the player. Rivals search a corridor around the straight line (slack: the
+  distance, at least 10), so an unreachable target no longer searches the whole map.
+  `audit2check.ts` changes all hidden terrain and asserts the planned route does not change.
+- **Staged national projects** (`engine/projects.ts`). Research gives the design; each project
+  is built in three stages in towns or bigger, never two in a row in the same one. A stage
+  pays one of two sets of goods when it starts (no single hard lock) and takes half its host's
+  production. An enemy at war beside the host halts it; losing the host loses the stage. Rivals
+  hear of every stage; the Victory screen shows the leader's stage, host and ETA. Project
+  research costs came down (900/1100/1300 to 500/600/700). Saves from before count a researched
+  project as built.
+- **Capitulation** (`diplomacy.ts capitulationProblem`, `engine/capitulation.ts`). After 10
+  turns of war, two settlements taken, the loser's army at most 35% of the victor's and its
+  settlements under half of the victor's, a great AI people can be made a protectorate (peace
+  terms, or by AI victors). It keeps its land, pays a fifth of its income, cannot make war on
+  its protector and is out of the conquest race; after 10 turns, with its army back to three
+  quarters of its protector's, it rises and declares war. The player is never made to yield.
+- **Army groups** (`engine/armyGroups.ts`). Two or more armies, ticked on the Military list.
+  Gather at or defend a settlement: each army takes its own post within two hexes (no merging),
+  stands sentry, and defenders dig in and return when pulled away. A group design refits every
+  five turns inside the realm, with the cost and the armies it cannot reach shown first. A
+  direct order takes an army out of its group.
+- **Trade standing orders** (`engine/tradeOrders.ts`). "Keep at least N" buys from the cheapest
+  seller within a gold-a-turn limit; "Sell above N" sells to the best bidder; each strikes a
+  10-turn deal only when none for that good is running, and says why when it cannot.
+- **Tablet master/detail** (`ui/RealmList.tsx`). Touch screens of 700 px and wider: the realm
+  list (decisions to make, settlements, forces) docks left in landscape beside the map with the
+  selection panel right, and slides in from a Realm button in portrait. The map's left inset
+  follows it, and the guide, map tools and minimap move beside it.
+- **Starter campaign** (`engine/starter.ts`, `ui/guide.ts STARTER`). Quick speed, small fixed
+  world, Discovery. Eight chapters, checked against the game, each telling once what the
+  choice changed: two marked sites (food or works), research, a crafted good, an own design, a
+  culture mission, meeting a rival, burning a raider camp placed once a rival is met, victory.
+  Skip tutorial hides it.
+- **Sound** (`ui/sound.ts`). Interface, battle, ambience and music buses; battle cues by kind; a
+  generative score per age (mode, instrument, pace); a sea, country or town bed from the
+  selection; ducking under battles and fanfares; nothing before the first touch; suspended while
+  hidden. Music and ambience volumes in Settings.
+
+**Measured** (proxy campaigns; not human play): Quick and Standard, small map with 3 peoples
+(seeds 11, 29, 47) and standard map with 6 (seeds 11, 29): Renaissance and Industrial in every
+campaign, endings score or cultural. No proxy campaign won Scientific now that projects must be
+built; whether a human player can is untested. Turn time on seed 29, quick, 6 peoples, 130
+turns: 65 ms mean, 150 ms late (64 and 149 before this work). All engine checks and the desktop,
+phone, tablet and save walkthroughs pass; tablet landscape and portrait were checked by
+screenshot.
+
+**Still provisional.** Real-device measurement (frame rate, heat, battery, tap counts) needs a
+physical phone and tablet. The score and the bed were judged by their code, not by listening.
+Capitulation and army groups have engine checks but no long human campaign.
 
 ## 13. Core screens and flows
 

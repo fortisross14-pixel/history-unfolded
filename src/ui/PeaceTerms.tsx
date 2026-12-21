@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { cityValue, evaluateOffer } from '../engine/diplomacy.ts';
 import type { GameState, Offer } from '../engine/types.ts';
 
-type Mode = 'white' | 'they-pay' | 'we-pay' | 'they-cede' | 'we-cede';
+type Mode = 'white' | 'they-pay' | 'we-pay' | 'they-cede' | 'we-cede' | 'yield';
 const TRIBUTE_TURNS = 20;
 
 /**
@@ -28,15 +28,17 @@ export function PeaceTerms({
   const pool = mode === 'they-cede' ? theirs : mode === 'we-cede' ? ours : [];
   const picked = pool.find(c => c.id === cityId) ?? pool[0];
   const offer: Offer =
-    mode === 'they-pay'
-      ? { give: {}, get: { goldPerTurn: gold }, peace: true, turns: TRIBUTE_TURNS }
-      : mode === 'we-pay'
-        ? { give: { goldPerTurn: gold }, get: {}, peace: true, turns: TRIBUTE_TURNS }
-        : mode === 'they-cede' && picked
-          ? { give: {}, get: { cities: [picked.id] }, peace: true }
-          : mode === 'we-cede' && picked
-            ? { give: { cities: [picked.id] }, get: {}, peace: true }
-            : { give: {}, get: {}, peace: true };
+    mode === 'yield'
+      ? { give: {}, get: {}, peace: true, capitulate: true }
+      : mode === 'they-pay'
+        ? { give: {}, get: { goldPerTurn: gold }, peace: true, turns: TRIBUTE_TURNS }
+        : mode === 'we-pay'
+          ? { give: { goldPerTurn: gold }, get: {}, peace: true, turns: TRIBUTE_TURNS }
+          : mode === 'they-cede' && picked
+            ? { give: {}, get: { cities: [picked.id] }, peace: true }
+            : mode === 'we-cede' && picked
+              ? { give: { cities: [picked.id] }, get: {}, peace: true }
+              : { give: {}, get: {}, peace: true };
   const ev = evaluateOffer(game, me, them, offer);
   return (
     <div className="peace-terms">
@@ -52,6 +54,7 @@ export function PeaceTerms({
           <option value="we-cede" disabled={ours.length < 2}>
             You cede a city
           </option>
+          <option value="yield">They yield as your protectorate</option>
         </select>
       </label>
       {(mode === 'they-pay' || mode === 'we-pay') && (
@@ -77,6 +80,12 @@ export function PeaceTerms({
             ))}
           </select>
         </label>
+      )}
+      {mode === 'yield' && (
+        <p className="small muted">
+          They keep their land and pay you a fifth of their income, and they no longer count against
+          your Conquest. They rise again if their army regrows to three quarters of yours.
+        </p>
       )}
       <div className="row">
         <button onClick={() => onOffer(offer)} disabled={!ev.accept}>

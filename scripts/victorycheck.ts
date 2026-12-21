@@ -146,9 +146,12 @@ const capstones = (s: GameState, civ: { id: number }) => {
   check(!progress(s, me, 'scientific').met, 'all Industrial techs alone are not enough');
   for (const t of TECH_LIST) if (t.project) me.techs.push(t.id);
   checkVictory(s);
+  check(!s.ended, 'researching the projects is not building them');
+  me.projectsDone = TECH_LIST.filter(t => t.project).map(t => t.id);
+  checkVictory(s);
   check(
     s.ended?.reason === 'scientific' && s.ended.winner === me.id,
-    'the three projects win at once',
+    'the three projects, built, win at once',
   );
 }
 

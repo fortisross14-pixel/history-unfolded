@@ -3,7 +3,7 @@
  * effects volume and how often the game saves itself. Applied at once and on every start.
  */
 import { setMotion } from '../render/fx.ts';
-import { setVolume } from './sound.ts';
+import { setAmbienceVolume, setMusicVolume, setVolume } from './sound.ts';
 
 export interface Settings {
   /** size of panels, bars and dialogs: 0.9 to 1.5 */
@@ -16,6 +16,10 @@ export interface Settings {
   reducedMotion: boolean;
   /** effects volume 0..1 (0 is silent) */
   effects: number;
+  /** the generative score's volume 0..1 */
+  music: number;
+  /** the landscape bed's volume 0..1 */
+  ambience: number;
   /** autosave every N turns; 0 never */
   autosave: number;
 }
@@ -26,6 +30,8 @@ export const DEFAULT_SETTINGS: Settings = {
   animSpeed: 1,
   reducedMotion: false,
   effects: 1,
+  music: 0.4,
+  ambience: 0.4,
   autosave: 1,
 };
 
@@ -64,4 +70,6 @@ export function applySettings(s: Settings = loadSettings()) {
   }
   setMotion({ speed: s.animSpeed, reduced: s.reducedMotion });
   setVolume(s.effects);
+  setMusicVolume(s.music);
+  setAmbienceVolume(s.ambience);
 }

@@ -10,14 +10,16 @@
   font-style: normal;
   font-weight: 400 800;
   font-display: swap;
-  src: url('@fontsource-variable/eb-garamond/files/eb-garamond-latin-wght-normal.woff2') format('woff2');
+  src: url('@fontsource-variable/eb-garamond/files/eb-garamond-latin-wght-normal.woff2')
+    format('woff2');
 }
 @font-face {
   font-family: 'EB Garamond';
   font-style: italic;
   font-weight: 400 800;
   font-display: swap;
-  src: url('@fontsource-variable/eb-garamond/files/eb-garamond-latin-wght-italic.woff2') format('woff2');
+  src: url('@fontsource-variable/eb-garamond/files/eb-garamond-latin-wght-italic.woff2')
+    format('woff2');
 }
 :root {
   --ink: #3b2716;
@@ -3594,4 +3596,66 @@ input.rename {
   background: rgba(176, 132, 58, 0.12);
   border-radius: 4px;
   text-align: left;
+}
+
+/* army groups on the Military list */
+.army-groups {
+  display: grid;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.army-group {
+  border: 1px solid var(--line, #c9b98f);
+  border-radius: 6px;
+  padding: 8px 10px;
+}
+.army-group header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.army-group header button {
+  margin-left: auto;
+}
+.army-group .row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 6px;
+}
+.group-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+}
+.troop-table input.pick {
+  width: 22px;
+  height: 22px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+/* standing trade orders on the Goods screen */
+.trade-orders {
+  margin-top: 12px;
+}
+.trade-orders .order-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+}
+.trade-orders .order-row button {
+  margin-left: auto;
+}
+.trade-orders .order-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.trade-orders input[type='number'] {
+  width: 4.5em;
 }

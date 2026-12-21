@@ -1,6 +1,7 @@
 import { ageEta, score, turnLimitOf } from '../engine/game.ts';
 import { ERAS } from '../data/techs.ts';
 import { ambitionOf } from '../engine/ambition.ts';
+import { projectLine } from '../engine/projects.ts';
 import type { GameState } from '../engine/types.ts';
 import { Ico, InfoButton } from './bits.tsx';
 import {
@@ -136,6 +137,20 @@ export function VictoryDialog({ game, onClose }: { game: GameState; onClose: () 
                     rival
                   />
                 )}
+                {v.id === 'scientific' && open && (
+                  <p className="small">
+                    <Ico name="laurel" fallback="✦" size={14} /> {projectLine(game, me)}
+                  </p>
+                )}
+                {v.id === 'scientific' &&
+                  lead?.c.project &&
+                  (me.met?.includes(lead.c.id) ?? true) && (
+                    <p className="small warn">
+                      <Ico name="war" fallback="⚔" size={14} /> {lead.c.name}:{' '}
+                      {projectLine(game, lead.c)}. A siege halts it; taking the settlement loses the
+                      stage.
+                    </p>
+                  )}
                 {hold && hold.left > 0 && (
                   <p className={`small ${hold.civId === me.id ? '' : 'warn'}`}>
                     <Ico name="end-turn" fallback="⌛" size={14} />{' '}

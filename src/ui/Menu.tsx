@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { STARTER_SEED } from '../engine/starter.ts';
 import { MAP_SIZES, MAP_TYPES } from '../engine/mapgen.ts';
 import { randomSeed } from '../engine/rng.ts';
 import type { GameSettings, GameState, Level3, MapSize, MapType } from '../engine/types.ts';
@@ -292,6 +293,35 @@ export function Menu({
             <div className="menu-next">
               <button className="primary wide" onClick={() => setStep('ruler')}>
                 Choose ruler →
+              </button>
+              <button
+                className="wide"
+                title="A short guided game on a small fixed world: eight chapters that show what each choice changes"
+                onClick={() => {
+                  const r = RULERS[0];
+                  onStart({
+                    map: {
+                      type: 'pangaea',
+                      size: 'small',
+                      seaLevel: 'normal',
+                      climate: 'normal',
+                      rainfall: 'normal',
+                      resources: 'normal',
+                      mountains: 'normal',
+                      seed: STARTER_SEED,
+                    },
+                    civCount: 3,
+                    playerName: '',
+                    turnLimit: SPEEDS.quick.turns,
+                    speed: 'quick',
+                    difficulty: 'casual',
+                    ruler: { id: r.id, name: r.name, face: r.face, major: r.major, minor: r.minor },
+                    rivals: 'historical',
+                    starter: true,
+                  });
+                }}
+              >
+                Starter campaign
               </button>
               <button
                 className="wide"

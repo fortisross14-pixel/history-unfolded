@@ -37,6 +37,8 @@ export interface GameSettings {
   ruler?: RulerSetup;
   /** rivals led by historical rulers (default) or the invented peoples of earlier versions */
   rivals?: 'historical' | 'fictional';
+  /** the starter campaign: a fixed small world and the teaching chapters (starter.ts) */
+  starter?: boolean;
 }
 
 /** The player's ruler as set up before the game. */
@@ -119,6 +121,32 @@ export interface Formation {
   commander?: number;
 }
 
+/** A standing trade order: keep at least `level` of a good, or sell what is above it. */
+export interface TradeOrder {
+  id: number;
+  good: string;
+  kind: 'keep' | 'sell';
+  level: number;
+  /** for keep: the most gold a turn a purchase may cost */
+  maxGold: number;
+  /** why nothing was struck last turn */
+  note?: string;
+}
+
+/** Several armies under one standing order (armyGroups.ts). */
+export interface ArmyGroup {
+  id: number;
+  name: string;
+  /** formation ids */
+  members: number[];
+  /** gather at a place (once), or defend it (standing) */
+  order?: { kind: 'gather' | 'defend'; hex: number; reached?: boolean };
+  /** the unit design its cohorts are kept equipped as */
+  designId?: number;
+  /** the turn of its last refit */
+  refitAt?: number;
+}
+
 /** Town: 2 districts, farms and mines allowed. City: 4, no rural buildings. Metropolis: 6, one per civ. */
 /** a settlement's size: one more district at each step, up to the centre and its six neighbours */
 export type Tier = 'settlement' | 'town' | 'large-town' | 'city' | 'large-city' | 'metropolis';
@@ -190,6 +218,22 @@ export interface Civ {
   cityList?: string[];
   /** an AI people's war on someone, announced: it strikes at turn `at` if it still wants to */
   warPlan?: { target: number; at: number; since: number };
+  /** standing trade orders (tradeOrders.ts) */
+  tradeOrders?: TradeOrder[];
+  /** armies under one standing order (armyGroups.ts) */
+  armyGroups?: ArmyGroup[];
+  /** the great people this one capitulated to: its protectorate, out of the conquest race */
+  overlord?: number;
+  /** the turn it became a protectorate */
+  overlordSince?: number;
+  /** national projects built (projects.ts); absent in saves from before stages */
+  projectsDone?: string[];
+  /** the stage of a national project under way */
+  project?: { id: string; stage: number; cityId: number; progress: number; halted?: boolean };
+  /** the next stage of the current project (0-2) when none is under way */
+  projectStage?: number;
+  /** the settlement that built the last stage: the next must go elsewhere */
+  projectLastCity?: number;
   /** when goods run short, who comes first: factories (default), homes' hearths, or the army */
   supply?: 'industry' | 'homes' | 'army';
   /** what governed settlements and automated units work toward (ai.ts playerAutomation) */
@@ -430,6 +474,8 @@ export interface Offer {
   peace?: boolean;
   pact?: boolean;
   alliance?: boolean;
+  /** with peace: the other side becomes the proposer's protectorate (capitulation.ts) */
+  capitulate?: boolean;
   turns?: number;
 }
 
@@ -475,7 +521,17 @@ export interface LogEntry {
 
 export interface GameState {
   /** the guided first game (ui/guide.ts): off, screens seen, hexes known at the start */
-  guide?: { off?: boolean; seen: string[]; explored0?: number };
+  guide?: {
+    off?: boolean;
+    seen: string[];
+    explored0?: number;
+    /** the starter campaign (engine/starter.ts): its founding sites and its raider camp */
+    starter?: { sites: number[]; camp?: number };
+    /** chapters whose outcome the player was told */
+    told?: string[];
+    /** designs the people had when the guide began */
+    designs0?: number;
+  };
   /** tells two games on the same map apart (saves); absent in older saves */
   uid?: string;
   version: number;

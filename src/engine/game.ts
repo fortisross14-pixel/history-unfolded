@@ -2,6 +2,10 @@
  * Game state and every action a player (human or AI) can take. All functions mutate the state
  * in place and return a result message; the UI re-renders from the state afterwards.
  */
+import { starterTurn } from './starter.ts';
+import { tradeOrderTurn } from './tradeOrders.ts';
+import { armyGroupTurn, leaveGroup } from './armyGroups.ts';
+import { protectorateTurn } from './capitulation.ts';
 import { CITY_NAMES, CIV_PRESETS, INDEPENDENT_PRESETS } from '../data/civs.ts';
 import { RULER_BY_ID, RULERS, type RulerChoice } from '../data/rulers.ts';
 import { independentTurn } from './independents.ts';
@@ -101,6 +105,7 @@ import { aiHuntRaiders, raiderHostile, raidersTurn } from './raiders.ts';
 import { placeRuins, searchRuins } from './ruins.ts';
 import { colonyLimits, foundKind } from './colonies.ts';
 import { aiWonderTurn, wonderCulture, wondersOf, workOnWonder } from './wonders.ts';
+import { aiProjectTurn, projectTurn, workOnProject } from './projects.ts';
 import { WONDER_SCORE, WONDERS } from '../data/wonders.ts';
 import { coalitionTurn } from './coalition.ts';
 import { chronicle, recordStats } from './stats.ts';
@@ -203,6 +208,7 @@ export function newGame(settings: GameSettings): GameState {
       dynasties: [],
       ruling: -1,
       trinkets: [],
+      projectsDone: [],
     };
     s.civs.push(civ);
     const house = foundingDynasty(s, civ);
@@ -806,21 +812,34 @@ export function planPath(s: GameState, f: Formation, target: number): number[] |
   const civ = s.civs[f.civId];
   const pass = passable(s, f);
   const mods = civMods(s, f.civId);
-  return findPath(gridOf(s), f.hex, target, (from, to) => {
-    if (!pass(to)) return Infinity;
-    // unexplored hexes are assumed passable at base cost until seen (on land, or water for ships)
-    if (!civ.explored[to]) return isWaterHex(s, to) === (f.kind === 'fleet') ? 1 : Infinity;
-    return stepCost(s, f, from, to, mods);
-  });
+  // rivals search a corridor around the straight line (unseen land is open to them, so an
+  // unreachable target would otherwise send the search over the whole map); the player's own
+  // orders search everywhere
+  const slack = civ.isPlayer ? undefined : Math.max(10, distance(gridOf(s), f.hex, target));
+  return findPath(
+    gridOf(s),
+    f.hex,
+    target,
+    (from, to) => {
+      // a people plans only with what it has seen: an unexplored hex is taken for open ground (open
+      // sea for a fleet) at one move, whatever it really is, and the march re-plans once it is seen
+      if (!civ.explored[to]) return 1;
+      if (!pass(to)) return Infinity;
+      return stepCost(s, f, from, to, mods);
+    },
+    undefined,
+    slack,
+  );
 }
 
 /** Order a formation to go to `target`: it moves now as far as it can and keeps the rest for later turns. */
 export function orderMove(s: GameState, fid: number, target: number): Result {
   const f = formation(s, fid);
   if (!f) return fail('No such formation.');
-  // a direct order takes the unit back from automation, and off sentry
+  // a direct order takes the unit back from automation, off sentry and out of its army group
   f.auto = undefined;
   f.sentry = undefined;
+  leaveGroup(s, f);
   if (target === f.hex) {
     f.path = [];
     return ok();
@@ -1442,6 +1461,10 @@ function* endTurnSteps(s: GameState): Generator<string, string[], void> {
   events.push(...settleRealmEvent(s, me));
   // what the player has handed over: crews, scouts and settlements that run themselves
   playerAutomation(s, me);
+  // army groups: gather, defend, keep to their design
+  events.push(...armyGroupTurn(s, me));
+  // trade orders: keep a reserve, sell a surplus
+  events.push(...tradeOrderTurn(s, me));
   // the player's standing orders are carried out as the turn ends, with this turn's moves
   for (const f of [...s.formations]) {
     if (f.civId === me.id && f.path.length && f.moves > 0 && s.formations.includes(f)) {
@@ -1465,6 +1488,7 @@ function* endTurnSteps(s: GameState): Generator<string, string[], void> {
         aiTurn(s, civ);
         aiHuntRaiders(s, civ);
         aiWonderTurn(s, civ, c => cityEconomy(s, c).total.prod);
+        aiProjectTurn(s, civ, c => cityEconomy(s, c).total.prod);
       }
     }
   // older saves get their ruins while the early game lasts
@@ -1486,6 +1510,7 @@ function* endTurnSteps(s: GameState): Generator<string, string[], void> {
     let science = 0,
       gold = 0,
       culture = 0;
+    events.push(...projectTurn(s, civ));
     const mine = s.cities.filter(x => x.civId === civ.id);
     const econ = new Map(mine.map(c => [c.id, cityEconomy(s, c)]));
     // towns feed the cities they trade with
@@ -1509,10 +1534,14 @@ function* endTurnSteps(s: GameState): Generator<string, string[], void> {
         } else c.food = need;
       }
       // a wonder under way takes its share of the production first
-      const ww = workOnWonder(s, c, e.total.prod, !constructionQueue(s, c).length);
+      const idle = !constructionQueue(s, c).length;
+      const ww = workOnWonder(s, c, e.total.prod, idle);
       events.push(...ww.msgs);
+      // then a stage of a national project
+      const pw = workOnProject(s, c, ww.left, idle);
+      events.push(...pw.msgs);
       culture += wonderCulture(s, c.id);
-      for (const done of build(s, c, ww.left)) {
+      for (const done of build(s, c, pw.left)) {
         if (civ.isPlayer) events.push(`${c.name}: ${done.text} finished.`);
         // a finished building of a line may bring a trinket for the houses
         const st = SLOT_TYPES[done.type];
@@ -1650,6 +1679,8 @@ function* endTurnSteps(s: GameState): Generator<string, string[], void> {
   yield 'Envoys cross the borders';
   events.push(...faithTurn(s));
   events.push(...diplomacyTurn(s));
+  events.push(...protectorateTurn(s));
+  events.push(...starterTurn(s));
   events.push(...coalitionTurn(s));
   events.push(...historyTurn(s));
   heal(s);
@@ -2130,6 +2161,8 @@ export function declareWar(s: GameState, a: number, b: number, called = false): 
   if (a === b || atWar(s, a, b)) return fail('Already at war.');
   const A = s.civs[a],
     B = s.civs[b];
+  if (A.overlord === b) return fail('A protectorate cannot make war on its protector.');
+  if (B.overlord === a) return fail('They are your protectorate.');
   const treachery = hasPact(s, a, b);
   breakTreaties(s, a, b);
   s.wars.push({ a, b, since: s.turn });
@@ -2292,7 +2325,8 @@ export function checkVictory(s: GameState): string[] {
     return [];
   }
   // free peoples do not count: the game is between the great peoples
-  const alive = s.civs.filter(c => c.alive && !c.independent);
+  // nor do great peoples that yielded as protectorates
+  const alive = s.civs.filter(c => c.alive && !c.independent && c.overlord === undefined);
   if (alive.length === 1) {
     s.ended = { winner: alive[0].id, reason: 'conquest' };
     return [];

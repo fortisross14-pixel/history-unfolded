@@ -326,6 +326,11 @@ export function evaluateOffer(s: GameState, from: number, to: number, o: Offer):
       (quiet ? 15 : 0) +
       (theirs / Math.max(1, mine) - 1) * 25;
   }
+  if (o.capitulate) {
+    const why = capitulationProblem(s, from, to);
+    if (why) return { accept: false, value: 0, reason: why };
+    return { accept: true, value, reason: 'They would yield: they have no war left to fight.' };
+  }
   if (o.pact) {
     if (hasPact(s, from, to))
       return { accept: false, value: 0, reason: 'You already have a pact.' };
@@ -370,6 +375,35 @@ export function evaluateOffer(s: GameState, from: number, to: number, o: Offer):
   };
 }
 
+/** turns a war must have lasted before the loser can be made to capitulate */
+export const CAPITULATE_WAR_TURNS = 10;
+/** the most military power, against the victor's, a people can have and still be made to yield */
+export const CAPITULATE_POWER = 0.35;
+
+/**
+ * Why `to` cannot be made the protectorate of `from` now, or null. Stringent on purpose: a long
+ * war, settlements already taken, an army broken, and a realm far smaller than the victor's.
+ */
+export function capitulationProblem(s: GameState, from: number, to: number): string | null {
+  const T = s.civs[to];
+  if (T.independent) return 'Free peoples are not made protectorates.';
+  if (T.isPlayer) return 'You fight on as long as you will.';
+  if (T.overlord !== undefined) return 'They are already a protectorate.';
+  if (s.civs[from].overlord !== undefined) return 'A protectorate takes no protectorates.';
+  const w = s.wars.find(x => pairIs(x, from, to));
+  if (!w) return 'You are not at war.';
+  if (s.turn - w.since < CAPITULATE_WAR_TURNS)
+    return `Only after ${CAPITULATE_WAR_TURNS} turns of war (${CAPITULATE_WAR_TURNS - (s.turn - w.since)} more).`;
+  if ((w.taken?.[from] ?? 0) < 2) return 'Take at least two of their settlements first.';
+  const theirs = powerOfCiv(s, to),
+    mine = powerOfCiv(s, from);
+  if (theirs > mine * CAPITULATE_POWER)
+    return `Their army is still standing (${Math.round((theirs / Math.max(1, mine)) * 100)}% of yours; at most ${CAPITULATE_POWER * 100}%).`;
+  const n = (id: number) => s.cities.filter(c => c.civId === id).length;
+  if (n(to) * 2 > n(from)) return 'They still hold over half as many settlements as you.';
+  return null;
+}
+
 let powerOfCiv: (s: GameState, civId: number) => number = () => 1;
 /** game.ts registers its power function here (keeps the module graph simple). */
 export function setPowerFn(f: (s: GameState, civId: number) => number) {
@@ -410,6 +444,12 @@ export function executeOffer(s: GameState, from: number, to: number, o: Offer) {
     });
   if (o.peace) {
     endWarFn(s, from, to);
+    if (o.capitulate) {
+      s.civs[to].overlord = from;
+      s.civs[to].overlordSince = s.turn;
+      breakTreaties(s, to, from);
+      remember(s, to, from, 'yielded', 'Made us yield', -30, 0.05);
+    }
     remember(s, to, from, 'peace', 'Made peace with us', 10, 0.1);
     remember(s, from, to, 'peace', 'Made peace with us', 10, 0.1);
   }

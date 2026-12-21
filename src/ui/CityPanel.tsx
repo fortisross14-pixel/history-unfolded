@@ -1,5 +1,12 @@
 import { colonyLimits, promoteInfo } from '../engine/colonies.ts';
 import { WONDERS } from '../data/wonders.ts';
+import {
+  nextProject,
+  PROJECT_STAGES,
+  projectEta,
+  stageCost,
+  stageProblem,
+} from '../engine/projects.ts';
 import { wonderCost, wondersIn } from '../engine/wonders.ts';
 import { CITY_ROLES, type CityRole } from '../engine/game.ts';
 import { CONVERT_TURNS, faithById } from '../engine/faith.ts';
@@ -83,6 +90,7 @@ export function CityPanel({
   onAuto,
   onRole,
   onWonder,
+  onStage,
   onPromote,
 }: {
   game: GameState;
@@ -98,6 +106,7 @@ export function CityPanel({
   onAuto?: (on: boolean) => void;
   onRole?: (role: CityRole | null) => void;
   onWonder?: () => void;
+  onStage?: () => void;
   onPromote?: () => void;
 }) {
   const y = cityYield(game, c);
@@ -218,6 +227,7 @@ export function CityPanel({
           })()}
           <FaithRow game={game} c={c} />
           <WonderRow game={game} c={c} />
+          {mine && <ProjectRow game={game} c={c} onStage={onStage} />}
           {c.siege && (
             <div className="dc-line bad">
               <Ico name="war" fallback="⚔" size={18} /> Besieged by the {game.civs[c.siege.by].name}{' '}
@@ -456,6 +466,38 @@ function WonderRow({ game, c }: { game: GameState; c: City }) {
           {w.name} {Math.floor((c.wonder!.progress / wonderCost(game, w.id)) * 100)}%
         </span>
       )}
+    </div>
+  );
+}
+
+/** A national project: the stage built here, or starting the next one here. */
+function ProjectRow({ game, c, onStage }: { game: GameState; c: City; onStage?: () => void }) {
+  const civ = game.civs[c.civId];
+  const next = nextProject(civ);
+  if (!next || !civ.techs.includes(next.id)) return null;
+  const p = civ.project;
+  if (p && p.cityId === c.id) {
+    const st = PROJECT_STAGES[p.id][p.stage];
+    const eta = projectEta(game, civ);
+    return (
+      <div className={`dc-line${p.halted ? ' bad' : ''}`} title="National project">
+        <Ico name="laurel" fallback="✦" size={18} />
+        {next.name}, stage {p.stage + 1}/3: {st.name}{' '}
+        {Math.floor((p.progress / stageCost(game, p.id, p.stage)) * 100)}%
+        {p.halted ? ' · halted by a siege' : eta ? ` · project in ~${eta} turns` : ''}
+      </div>
+    );
+  }
+  if (p) return null;
+  const why = stageProblem(game, c.id);
+  const stage = civ.projectStage ?? 0;
+  return (
+    <div className="dc-line" title="National project">
+      <Ico name="laurel" fallback="✦" size={18} />
+      <button disabled={!!why} onClick={onStage} title={why ?? 'Pays its goods now'}>
+        Start {next.name} stage {stage + 1}/3
+      </button>
+      {why && <span className="muted small"> {why}</span>}
     </div>
   );
 }

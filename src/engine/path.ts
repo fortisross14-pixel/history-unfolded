@@ -7,6 +7,8 @@ export function findPath(
   to: number,
   cost: (from: number, to: number) => number,
   maxNodes = 20000,
+  /** if set, hexes whose detour (via them, over the straight distance) exceeds it are not searched */
+  slack?: number,
 ): number[] | null {
   if (from === to) return [];
   const N = g.w * g.h;
@@ -45,7 +47,9 @@ export function findPath(
     return top;
   };
   gScore[from] = 0;
-  push(distance(g, from, to), from);
+  const straight = distance(g, from, to);
+  const limit = slack === undefined ? Infinity : straight + slack;
+  push(straight, from);
   let expanded = 0;
   while (heap.length) {
     const [, cur] = pop();
@@ -55,6 +59,7 @@ export function findPath(
     if (++expanded > maxNodes) return null;
     for (const n of neighbors(g, cur)) {
       if (closed[n]) continue;
+      if (limit !== Infinity && distance(g, from, n) + distance(g, n, to) > limit) continue;
       const c = cost(cur, n);
       if (!isFinite(c)) continue;
       const t = gScore[cur] + c;

@@ -111,7 +111,11 @@ npm run check:perf           # map frame times with the CPU slowed 4x
 - **Victories**: Conquest from the start. Cultural (hold a wonder of the Renaissance or later and
   make 40% of the world's culture) and Economic (build a Stock Exchange and make 50% of world
   GDP) open in the Renaissance; with few rivals the shares asked are higher. Diplomatic and
-  Scientific open in the Industrial age. Each people holding a goal counts its own turns.
+  Scientific open in the Industrial age: Scientific asks for three national projects, each
+  researched and then built in three stages across different settlements (a siege halts a
+  stage, losing the settlement loses it). Conquest need not hunt every town: a great people
+  beaten flat can be made to yield as a protectorate (it pays tribute, and rises again if its
+  army regrows). Each people holding a goal counts its own turns.
   Progress, the next age's estimate and rivals' plans are on the Victory screen (V).
 - **Rivals with a plan**: each rival commits to an ambition (a route to victory) for a stretch
   of turns and steers its research and building toward it. You can read it on the peoples
@@ -128,7 +132,12 @@ npm run check:perf           # map frame times with the CPU slowed 4x
 - **Stories across the ages**: eight event stories in three chapters each (a founder's legend, a
   lost expedition, a marriage of houses, a merchant guild, a preacher, a river town, an old
   grudge, a teacher), branching on what you chose before.
-- **Learning the game**: a guided first game (ten steps, ticked by what you do), a searchable
+- **Running a large realm**: army groups (tick armies on the Military list) gather at or
+  defend a settlement and are kept equipped as one design; standing trade orders on the Goods
+  screen keep a reserve of a good or sell its surplus with 10-turn deals.
+- **Learning the game**: a Starter campaign (eight chapters on a small fixed world, each
+  saying what your choice changed: site, a crafted good, a design, a mission, a rival, a raider
+  camp, victory), a guided first game (ten steps, ticked by what you do), a searchable
   Codex (H), and "why?" breakdowns on gold, science and culture.
 - **Saves and settings**: named saves, export a game to a file and import it in any browser;
   interface and text size, animation speed, reduced motion, volume and autosave frequency.
@@ -186,8 +195,13 @@ npm run check:perf           # map frame times with the CPU slowed 4x
 - Rival peoples expand (by sea too), design and equip troops and ships, gather armies for
   sieges, send home battered troops, invade across the sea, make deals and go to war.
 - **Feel**: units slide between hexes, battles flash and shake and float their losses, a
-  "Turn N" banner follows the AI's moves, and small synthesized sounds play (🔊 to mute). Motion
+  "Turn N" banner follows the AI's moves. All sound is made in code: interface and battle cues
+  (melee, volley, siege, naval), a quiet score that changes with the age, and a sea, country or
+  town bed; music, ambience and effects have their own volumes, it starts silent until you touch
+  the game and pauses when the game is hidden (🔊 to mute). Motion
   follows the system's reduced-motion setting. `?` lists the keys.
+- **Tablets**: in landscape the realm list (to do, settlements, forces) stays beside the map
+  with the selection's panel on the other side; in portrait it slides in from the Realm button.
 - **Phones and tablets**: tap to select, tap a target once to preview and again to act, pinch
   to zoom; on a phone the panel is a bottom sheet. On phones and tablets the top bar keeps the
   realm's numbers on one row and folds the rest into a menu; a tablet starts the map further

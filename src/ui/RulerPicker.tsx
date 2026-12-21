@@ -11,7 +11,7 @@ import {
 } from '../data/rulers.ts';
 import { Badge } from './Badge.tsx';
 import type { RulerSetup } from '../engine/types.ts';
-import { Art, InfoButton } from './bits.tsx';
+import { Art, Emblem, InfoButton } from './bits.tsx';
 import { EffChips, modEffs } from './NationDialog.tsx';
 import './declutter-ruler.css';
 
@@ -20,11 +20,15 @@ export function TraitChips({ major, minor }: { major: TraitId; minor: TraitId })
   return (
     <span className="rp-traits">
       <span className="rp-trait major" title={`Major: ${TRAITS[major].name}`}>
-        <b>{TRAITS[major].name}</b>
+        <b>
+          <Emblem k={`trait/${major}`} size={24} /> {TRAITS[major].name}
+        </b>
         <EffChips effs={modEffs(TRAITS[major].major)} />
       </span>
       <span className="rp-trait minor" title={`Minor: ${TRAITS[minor].name}`}>
-        <small>{TRAITS[minor].name}</small>
+        <small>
+          <Emblem k={`trait/${minor}`} size={20} /> {TRAITS[minor].name}
+        </small>
         <EffChips effs={modEffs(TRAITS[minor].minor)} />
       </span>
     </span>

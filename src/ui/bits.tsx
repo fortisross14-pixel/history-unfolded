@@ -51,6 +51,11 @@ const ICON_ALIAS: Record<string, string> = {
   flag: 'morale',
 };
 
+/** The picture of a choice (a belief, a policy, a trait); nothing at all until it is drawn. */
+export const Emblem = ({ k, size = 28 }: { k: string; size?: number }) => (
+  <Art k={k} size={size} className="emblem" />
+);
+
 /** Interface icon: generated if available, else the given emoji/glyph. */
 export function Ico({
   name,

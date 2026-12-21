@@ -15,7 +15,8 @@ export type NavItem = {
 
 /**
  * The phone and tablet navigation: two round bubbles instead of the left rail and the top bar's
- * buttons. Bottom left opens the realm (Military, Cities, Nation, Diplomacy); top right opens
+ * buttons. A tablet on its side shows the four areas as a dock under its list, and a small window
+ * with a mouse keeps the left rail and uses only the ledger. Bottom left opens the realm (Military, Cities, Nation, Diplomacy); top right opens
  * the ledger (Victory, Goods, Chronicle, Codex, settings…). CSS shows them only on compact
  * screens, where it also hides the rail and the top bar's buttons.
  */
@@ -75,6 +76,24 @@ export function TouchNav({ realm, ledger }: { realm: NavItem[]; ledger: NavItem[
   return (
     <div className="touch-nav" ref={root}>
       {open && <div className="tn-scrim" aria-hidden />}
+      {/* a tablet on its side has room for the four areas themselves, one tap away */}
+      <nav className="tn-dock" aria-label="Realm">
+        {realm.map(it => (
+          <button
+            key={it.key}
+            className={it.on ? 'on' : ''}
+            aria-label={it.label}
+            onClick={() => {
+              setOpen(null);
+              it.onClick();
+            }}
+          >
+            <Icon name={it.icon} />
+            <span>{it.label}</span>
+            {it.pill ? <b className="war-pill">{it.pill}</b> : null}
+          </button>
+        ))}
+      </nav>
       {bubble('realm', 'crown', 'Realm', realm)}
       {menu('realm', realm)}
       {bubble('ledger', 'scroll', 'Ledger', ledger)}

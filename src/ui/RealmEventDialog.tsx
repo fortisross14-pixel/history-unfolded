@@ -137,7 +137,12 @@ export function RealmEventDialog({
             ×
           </button>
         </header>
-        <Folio techs={civ.techs} subject={ev.kind} caption={ev.story?.name ?? civ.name} />
+        <Folio
+          techs={civ.techs}
+          subject={ev.kind}
+          event={ev.id}
+          caption={ev.story?.name ?? civ.name}
+        />
         <p className="event-text">{ev.text}</p>
         <div className="event-choices">
           {ev.choices.map((ch, i) => (

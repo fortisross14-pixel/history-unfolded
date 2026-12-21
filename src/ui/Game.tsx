@@ -110,6 +110,7 @@ import { EventDialog } from './EventDialog.tsx';
 import { Icon } from './icons.tsx';
 import './r4-nav.css';
 import './r4-interact.css';
+import './r9-nav.css';
 import { CultureDialog, TagChip } from './CultureDialog.tsx';
 import { buyMajor, buyMission, pickTome } from '../engine/culture.ts';
 import { cityEconomy, constructionQueue } from '../engine/economy.ts';
@@ -191,6 +192,15 @@ const KEYS: [string, string][] = [
   ['Enter', 'End turn'],
   ['Space', 'Next to do'],
   ['Esc', 'Close / deselect'],
+  ['1 2 3 4', 'Military, Cities, Nation, Diplomacy'],
+  ['R', 'Research'],
+  ['C', 'Culture'],
+  ['G', 'Goods'],
+  ['V', 'Victory'],
+  ['F', 'Find'],
+  [', .', 'Previous / next settlement or force'],
+  ['H', 'Home: your first settlement'],
+  ['M', 'Minimap'],
 ];
 const TOUCH: [string, string][] = [
   ['Tap', 'Select'],
@@ -228,13 +238,10 @@ export function Game({
   const [summary, setSummary] = useState<string[] | null>(null);
   // the map lens for rail and power, once the realm has steam
   const [lens, setLens] = useState<'industry' | null>(null);
-  // which realm screen (left buttons) the open dialog belongs to, for its tabs
-  const [hub, setHub] = useState<HubId | null>(null);
-  const openHub = (h: HubId) => {
-    setHub(h);
-    setDialog(HUB_TABS[h][0].dialog);
-  };
   const [dialog, setDialog] = useState<Dialog>(null);
+  // the area an open screen belongs to, however it was opened: its tabs and the lit button
+  const hub = hubOf(dialog);
+  const openHub = (h: HubId) => setDialog(HUB_TABS[h][0].dialog);
   const [map3d, setMap3d] = useState(mapMode() === '3d');
   const [center, setCenter] = useState<{ hex: number; n: number } | null>(null);
   const [view, setView] = useState<[number, number, number, number] | null>(null);
@@ -365,9 +372,7 @@ export function Game({
         !f.auto,
     );
   const focus = (hex: number) => setCenter({ hex, n: Date.now() });
-  useEffect(() => {
-    if (!dialog) setHub(null);
-  }, [dialog]);
+  useEffect(() => {}, [dialog]);
   // the guided first game: started for a new game, ticked by the game itself
   useEffect(() => {
     if (game.turn === 1 && !game.guide) {
@@ -458,7 +463,6 @@ export function Game({
       setSel({ kind: 'formation', id: t.id });
       focus(t.hex);
     } else if (t.dialog === 'battles') {
-      setHub('military');
       setDialog({ kind: 'empire', tab: 'battles' });
     } else setDialog({ kind: t.dialog } as Dialog);
   };
@@ -860,6 +864,27 @@ export function Game({
     setSel({ kind: 'hex', hex });
   };
 
+  /** the player's settlements, or land and sea forces: what the arrows on the panel leaf through */
+  const siblings: { id: number; hex: number }[] =
+    sel?.kind === 'city' && game.cities.some(c => c.id === sel.id && c.civId === me.id)
+      ? game.cities.filter(c => c.civId === me.id).sort((a, b) => b.pop - a.pop)
+      : selF && selF.civId === me.id
+        ? game.formations.filter(f => f.civId === me.id)
+        : [];
+  const place = sel && 'id' in sel ? siblings.findIndex(x => x.id === sel.id) : -1;
+  const step = (by: number) => {
+    if (place < 0 || siblings.length < 2 || !sel || !('id' in sel)) return;
+    const to = siblings[(place + by + siblings.length) % siblings.length];
+    setSel({ kind: sel.kind, id: to.id });
+    focus(to.hex);
+  };
+  const goHome = () => {
+    const c = game.cities.find(x => x.civId === me.id);
+    if (!c) return;
+    setSel({ kind: 'city', id: c.id });
+    focus(c.hex);
+  };
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement).tagName;
@@ -870,12 +895,22 @@ export function Game({
       // held keys repeat; modifiers belong to the browser; focused controls keep their keys
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       if (
-        ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(tag) ||
+        ['INPUT', 'SELECT', 'TEXTAREA'].includes(tag) ||
         (e.target as HTMLElement).isContentEditable
       )
         return;
-      if (dialog || proposal || busy || endLock.current) return;
+      // a focused button keeps Enter and Space, but the screen keys still work
+      const onButton = tag === 'BUTTON';
+      if (proposal || busy || endLock.current) return;
       const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      // screen keys work from the map and from one screen to the next; the same key closes it
+      const screen = SCREEN_KEYS[key];
+      if (screen && (!dialog || hub)) {
+        e.preventDefault();
+        setDialog(dialog && hubOf(screen) === hub && sameTab(dialog, screen) ? null : screen);
+        return;
+      }
+      if (dialog || onButton) return;
       if (key === 'Enter') {
         e.preventDefault();
         // ask once when units still wait for orders
@@ -894,7 +929,9 @@ export function Game({
       } else if (key === 'Escape') {
         setSel(null);
         setArmed(-1);
-      }
+      } else if (key === 'm') toggleMini();
+      else if (key === 'h') goHome();
+      else if (key === ',' || key === '.') step(key === '.' ? 1 : -1);
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -1342,9 +1379,9 @@ export function Game({
         {HUBS.map(h => (
           <button
             key={h.id}
-            className={`rail-btn ${hub === h.id && dialog ? 'on' : ''}`}
+            className={`rail-btn ${hub === h.id ? 'on' : ''}`}
             onClick={() => openHub(h.id)}
-            title={h.title}
+            title={`${h.title} (${HUBS.indexOf(h) + 1})`}
             aria-label={h.name}
           >
             <Icon name={h.icon} />
@@ -1359,7 +1396,7 @@ export function Game({
           key: h.id,
           label: h.name,
           icon: h.icon,
-          on: hub === h.id && !!dialog,
+          on: hub === h.id,
           pill: railPill(h.id),
           onClick: () => openHub(h.id),
         }))}
@@ -1445,7 +1482,10 @@ export function Game({
         }}
       />
 
-      <aside className={`side ${sheetOpen ? '' : 'peek'} ${sel ? 'has-sel' : ''}`} ref={sideRef}>
+      <aside
+        className={`side ${sheetOpen ? '' : 'peek'} ${sel ? 'has-sel' : ''} ${place >= 0 && siblings.length > 1 ? 'has-step' : ''}`}
+        ref={sideRef}
+      >
         {sel && (
           <div className="side-bar">
             <button
@@ -1455,6 +1495,27 @@ export function Game({
             >
               <span />
             </button>
+            {place >= 0 && siblings.length > 1 && (
+              <div className="panel-step" role="group" aria-label="Leaf through your realm">
+                <button
+                  onClick={() => step(-1)}
+                  aria-label={sel.kind === 'city' ? 'Previous settlement' : 'Previous force'}
+                  title="Previous (,)"
+                >
+                  ‹
+                </button>
+                <span>
+                  {place + 1}/{siblings.length}
+                </span>
+                <button
+                  onClick={() => step(1)}
+                  aria-label={sel.kind === 'city' ? 'Next settlement' : 'Next force'}
+                  title="Next (.)"
+                >
+                  ›
+                </button>
+              </div>
+            )}
             <button className="x panel-close" onClick={() => setSel(null)} aria-label="Close">
               ×
             </button>
@@ -1894,9 +1955,7 @@ export function Game({
           onClose={() => setDialog(null)}
         />
       )}
-      {hub && dialog && HUB_TABS[hub].some(t => sameTab(t.dialog, dialog)) && (
-        <HubTabs hub={hub} dialog={dialog} onTab={setDialog} />
-      )}
+      {hub && dialog && <HubTabs hub={hub} dialog={dialog} onTab={setDialog} pill={railPill} />}
       {dialog?.kind === 'wonders' && (
         <WonderDialog
           game={game}
@@ -2181,10 +2240,13 @@ const HUB_TABS: Record<HubId, { label: string; dialog: Dialog }[]> = {
   ],
   cities: [
     { label: 'Cities', dialog: { kind: 'empire', tab: 'cities' } },
+    { label: 'Goods', dialog: { kind: 'goods' } },
     { label: 'Wonders', dialog: { kind: 'wonders' } },
   ],
   nation: [
     { label: 'Nation', dialog: { kind: 'nation' } },
+    { label: 'Research', dialog: { kind: 'research' } },
+    { label: 'Culture', dialog: { kind: 'culture' } },
     { label: 'Faith', dialog: { kind: 'faith' } },
     { label: 'Dynasties', dialog: { kind: 'dynasties' } },
     { label: 'Chronicle', dialog: { kind: 'stats', tab: 'chronicle' } },
@@ -2192,7 +2254,25 @@ const HUB_TABS: Record<HubId, { label: string; dialog: Dialog }[]> = {
   diplomacy: [
     { label: 'Peoples', dialog: { kind: 'peoples' } },
     { label: 'Rankings', dialog: { kind: 'stats', tab: 'rank' } },
+    { label: 'Over time', dialog: { kind: 'stats', tab: 'chart' } },
+    { label: 'Victory', dialog: { kind: 'victory' } },
   ],
+};
+/** The area a screen belongs to, or null for one that stands alone (settings, a battle...). */
+function hubOf(d: Dialog): HubId | null {
+  return d ? (HUBS.find(h => HUB_TABS[h.id].some(t => sameTab(t.dialog, d)))?.id ?? null) : null;
+}
+/** One key to each screen, from the map or from another screen. */
+const SCREEN_KEYS: Record<string, Dialog> = {
+  '1': HUB_TABS.military[0].dialog,
+  '2': HUB_TABS.cities[0].dialog,
+  '3': HUB_TABS.nation[0].dialog,
+  '4': HUB_TABS.diplomacy[0].dialog,
+  r: { kind: 'research' },
+  c: { kind: 'culture' },
+  g: { kind: 'goods' },
+  v: { kind: 'victory' },
+  f: { kind: 'empire', tab: 'find' },
 };
 /** Is this open dialog the one a hub tab shows (same kind, and same inner tab when it has one)? */
 function sameTab(a: Dialog, b: Dialog): boolean {
@@ -2212,6 +2292,10 @@ const MODAL_CLASS: Record<string, string> = {
   dynasties: 'dynasties',
   stats: 'stats',
   peoples: 'peoples',
+  goods: 'goods-ledger',
+  victory: 'victory',
+  research: 'research',
+  culture: 'culture',
 };
 
 /**
@@ -2222,7 +2306,9 @@ function HubTabs({
   hub,
   dialog,
   onTab,
+  pill,
 }: {
+  pill: (h: HubId) => string;
   hub: HubId;
   dialog: NonNullable<Dialog>;
   onTab: (d: Dialog) => void;
@@ -2232,7 +2318,6 @@ function HubTabs({
   useLayoutEffect(() => {
     const el = document.createElement('div');
     el.className = 'hub-tabs';
-    el.setAttribute('role', 'tablist');
     let header: Element | null = null;
     const place = () => {
       const h = cls ? document.querySelector(`.modal.${cls} > header`) : null;
@@ -2256,21 +2341,69 @@ function HubTabs({
     };
   }, [cls]);
   const h = HUBS.find(x => x.id === hub)!;
+  // the open tab is never left scrolled out of sight
+  useLayoutEffect(() => {
+    const on = host?.querySelector<HTMLElement>('.hub-row [aria-selected="true"]');
+    const row = on?.parentElement;
+    // only the row of tabs moves, never the screen around it
+    if (on && row)
+      row.scrollLeft +=
+        on.getBoundingClientRect().left -
+        row.getBoundingClientRect().left -
+        (row.clientWidth - on.offsetWidth) / 2;
+  }, [host, dialog]);
   if (!host) return null;
-  host.setAttribute('aria-label', h.name);
   return createPortal(
     <>
-      {HUB_TABS[hub].map(t => (
-        <button
-          key={t.label}
-          role="tab"
-          aria-selected={sameTab(t.dialog, dialog)}
-          className={sameTab(t.dialog, dialog) ? 'on' : ''}
-          onClick={() => onTab(t.dialog)}
-        >
-          {t.label}
-        </button>
-      ))}
+      <nav className="hub-switch" aria-label="Areas">
+        {HUBS.map((x, i) => (
+          <button
+            key={x.id}
+            className={x.id === hub ? 'on' : ''}
+            aria-current={x.id === hub ? 'page' : undefined}
+            aria-label={x.name}
+            title={`${x.title} (${i + 1})`}
+            onClick={() => x.id !== hub && onTab(HUB_TABS[x.id][0].dialog)}
+          >
+            <Icon name={x.icon} />
+            {pill(x.id) ? <i className="hub-dot" title={pill(x.id)} /> : null}
+          </button>
+        ))}
+      </nav>
+      <div
+        className="hub-row"
+        role="tablist"
+        aria-label={h.name}
+        onKeyDown={e => {
+          const by = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+          if (!by) return;
+          e.preventDefault();
+          const all = [...e.currentTarget.querySelectorAll('button')];
+          const at = all.indexOf(document.activeElement as HTMLButtonElement);
+          const to = (at + by + all.length) % all.length;
+          onTab(HUB_TABS[hub][to].dialog);
+          // the next screen draws its own header: the focus follows the tab there
+          setTimeout(() =>
+            document.querySelector<HTMLElement>('.hub-row [aria-selected="true"]')?.focus(),
+          );
+        }}
+      >
+        {HUB_TABS[hub].map(t => {
+          const on = sameTab(t.dialog, dialog);
+          return (
+            <button
+              key={t.label}
+              role="tab"
+              aria-selected={on}
+              tabIndex={on ? 0 : -1}
+              className={on ? 'on' : ''}
+              onClick={() => onTab(t.dialog)}
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
     </>,
     host,
   );

@@ -40,7 +40,7 @@ import {
   territoryRadius,
 } from '../engine/game.ts';
 import type { City, GameState } from '../engine/types.ts';
-import { Chip, Delta, Ico, InfoButton } from './bits.tsx';
+import { Art, Chip, Delta, Emblem, Ico, InfoButton } from './bits.tsx';
 import { GOODS } from '../data/goods.ts';
 import './declutter-city.css';
 import { CivBadge } from './Badge.tsx';
@@ -333,6 +333,7 @@ export function CityPanel({
             {onRole && c.auto && (
               <label className="role-pick" title="What the governor builds this settlement for">
                 <span className="muted small">Role</span>{' '}
+                {c.role && <Emblem k={`role/${c.role}`} size={24} />}
                 <select
                   value={c.role ?? ''}
                   onChange={e => onRole((e.target.value || null) as CityRole | null)}
@@ -481,7 +482,12 @@ function ProjectRow({ game, c, onStage }: { game: GameState; c: City; onStage?: 
     const eta = projectEta(game, civ);
     return (
       <div className={`dc-line${p.halted ? ' bad' : ''}`} title="National project">
-        <Ico name="laurel" fallback="✦" size={18} />
+        <Art
+          k={`project/${p.id}-${p.stage + 1}`}
+          size={28}
+          className="emblem"
+          fallback={<Ico name="laurel" fallback="✦" size={18} />}
+        />{' '}
         {next.name}, stage {p.stage + 1}/3: {st.name}{' '}
         {Math.floor((p.progress / stageCost(game, p.id, p.stage)) * 100)}%
         {p.halted ? ' · halted by a siege' : eta ? ` · project in ~${eta} turns` : ''}
@@ -493,7 +499,12 @@ function ProjectRow({ game, c, onStage }: { game: GameState; c: City; onStage?: 
   const stage = civ.projectStage ?? 0;
   return (
     <div className="dc-line" title="National project">
-      <Ico name="laurel" fallback="✦" size={18} />
+      <Art
+        k="icon/national-project"
+        size={24}
+        className="emblem"
+        fallback={<Ico name="laurel" fallback="✦" size={18} />}
+      />
       <button disabled={!!why} onClick={onStage} title={why ?? 'Pays its goods now'}>
         Start {next.name} stage {stage + 1}/3
       </button>

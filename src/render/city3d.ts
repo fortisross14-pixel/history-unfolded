@@ -1,6 +1,6 @@
 import type { cityStyle } from './civic.ts';
 import type { Loadout } from '../data/items.ts';
-import { eaves, hull } from './lofts.ts';
+import { eaves } from './lofts.ts';
 /**
  * The settlement in low-poly 3D: each district a 3×3 plinth of tiles, one low-poly model per
  * building, scaffolding where something is being built, staked plots where nothing is, and
@@ -12,6 +12,7 @@ import { eaves, hull } from './lofts.ts';
  * while idle.
  */
 import * as THREE from 'three';
+import { cloth, rod, sailGeometry, soup, tube, type Vec } from './kit.ts';
 
 export type Rng = () => number;
 export type Builder = (g: THREE.Group, r: Rng) => string;
@@ -196,6 +197,141 @@ export function house(
   }
   return p;
 }
+
+type Style = ReturnType<typeof cityStyle>;
+
+/** How ordinary homes are built, by local tradition: walls, roofs and the shape under them. */
+const HOMES: Record<
+  string,
+  { walls: string[]; roofs: string[]; form: 'gable' | 'steep' | 'hip' | 'flat' | 'round' }
+> = {
+  portico: { walls: ['#f3e8d0', '#ead8b6'], roofs: ['#bd5f3d', '#a84f35'], form: 'gable' },
+  spire: { walls: ['#e9ddc4', '#d9c6a0'], roofs: ['#8a4a33', '#6b5a4c'], form: 'steep' },
+  pavilion: { walls: ['#f0e5cd', '#c9925c'], roofs: ['#4f6f70', '#5f6a6c'], form: 'hip' },
+  court: { walls: ['#e6c695', '#d9b27c'], roofs: ['#cfa671', '#c1935c'], form: 'flat' },
+  cupola: { walls: ['#f1e4c6', '#e6c695'], roofs: ['#d6b27e', '#3f7a7c'], form: 'flat' },
+  earth: { walls: ['#cf9f68', '#bd8a55'], roofs: ['#b99a55', '#a8873f'], form: 'round' },
+  terrace: { walls: ['#e9d5ac', '#c98d5c'], roofs: ['#b49a4e', '#9a8243'], form: 'hip' },
+};
+
+/** One home in a people's own way of building. The first age thatches; the last builds in brick. */
+export function dwelling(
+  g: THREE.Object3D,
+  x: number,
+  z: number,
+  w: number,
+  d: number,
+  h: number,
+  rot: number,
+  style: Style,
+  r: Rng,
+) {
+  const way = HOMES[style.family] ?? HOMES.portico;
+  const brick = style.age >= 5 && r() < 0.5;
+  const wall = brick ? '#b87759' : way.walls[r() < 0.6 ? 0 : 1];
+  const roof =
+    style.age <= 1 && way.form !== 'flat'
+      ? r() < 0.6
+        ? '#c3a45c'
+        : '#ad8c49'
+      : way.roofs[r() < 0.65 ? 0 : 1];
+  const p = new THREE.Group();
+  p.position.set(x, 0, z);
+  p.rotation.y = rot;
+  g.add(p);
+  const tall = h * (style.age >= 5 ? 1.45 : style.age >= 3 ? 1.15 : 1);
+  const door = (front: number) =>
+    box(p, Math.min(0.08, w * 0.24), tall * 0.58, 0.014, '#5a3f28', 0, 0, front);
+  if (way.form === 'round') {
+    const rad = (w + d) / 4;
+    cyl(p, rad, rad * 1.04, tall * 0.85, wall, 0, 0, 0, 8);
+    cone(p, rad * 1.42, tall * 1.15, roof, 0, tall * 0.8, 0, 8);
+    door(rad);
+    return;
+  }
+  box(p, w, tall, d, wall);
+  door(d / 2 + 0.004);
+  if (style.age >= 2)
+    for (const s of [-1, 1])
+      box(p, 0.045, 0.05, 0.012, '#3d4f5c', s * w * 0.32, tall * 0.5, d / 2 + 0.004);
+  if (way.form === 'flat') {
+    // a roof terrace behind a parapet, sometimes with an upper room or a small dome
+    box(p, w + 0.03, 0.035, d + 0.03, wall, 0, tall, 0);
+    box(p, w - 0.04, 0.012, d - 0.04, roof, 0, tall + 0.03, 0);
+    if (r() < 0.4) box(p, w * 0.5, tall * 0.55, d * 0.55, wall, -w * 0.18, tall + 0.02, -d * 0.12);
+    else if (style.family === 'cupola' && r() < 0.6)
+      add(
+        p,
+        new THREE.SphereGeometry(w * 0.24, 7, 3, 0, Math.PI * 2, 0, Math.PI / 2),
+        '#3f7a7c',
+        0,
+        tall + 0.03,
+        0,
+      );
+  } else if (way.form === 'hip') {
+    const m = add(p, new THREE.ConeGeometry(0.72, 1, 4, 1), roof, 0, tall + tall * 0.36, 0);
+    m.geometry.rotateY(Math.PI / 4);
+    m.scale.set(w * 1.32, tall * 0.72, d * 1.4);
+    box(p, w * 0.36, 0.022, 0.03, C.timber, 0, tall * 1.5, 0);
+  } else {
+    const rise = way.form === 'steep' ? tall * 1.15 : tall * 0.7;
+    const m = add(p, prism(d + 0.09, rise, w + 0.07), roof, 0, tall, 0);
+    m.rotation.y = Math.PI / 2;
+    add(p, prism(d - 0.01, rise * 0.88, w + 0.004), wall, 0, tall, 0).rotation.y = Math.PI / 2;
+  }
+  if (style.age >= 4 && r() < 0.55)
+    box(p, 0.045, tall * 0.8, 0.045, '#9a5a44', w * 0.3, tall, -d * 0.12);
+}
+
+/** A cottage or two on a yard: the homes that gather round a settlement's hall. */
+export const yard =
+  (style: Style): Builder =>
+  (g, r) => {
+    dwelling(
+      g,
+      (r() - 0.5) * 0.18 - 0.05,
+      (r() - 0.5) * 0.14 - 0.06,
+      0.42,
+      0.33,
+      0.24 + r() * 0.08,
+      (r() - 0.5) * 0.5,
+      style,
+      r,
+    );
+    if (r() < 0.6) dwelling(g, 0.31, 0.26, 0.26, 0.22, 0.18, 1.3, style, r);
+    if (r() < 0.55) tree(g, -0.36, 0.3, 0.9, style.family === 'spire' ? 'pine' : 'leaf', r);
+    else if (r() < 0.5)
+      for (let k = 0; k < 3; k++)
+        box(g, 0.34, 0.035, 0.05, k % 2 ? '#8aa150' : '#c0a75c', -0.22, 0, 0.26 + k * 0.075);
+    return C.grass;
+  };
+
+/** A block of houses in the local way, round a shared court. */
+export const street =
+  (style: Style): Builder =>
+  (g, r) => {
+    for (const [i, [x, z]] of (
+      [
+        [-0.25, -0.24],
+        [0.22, -0.25],
+        [-0.25, 0.22],
+        [0.24, 0.22],
+      ] as const
+    ).entries())
+      dwelling(
+        g,
+        x + (r() - 0.5) * 0.04,
+        z,
+        0.28 + r() * 0.06,
+        0.23,
+        0.15 + r() * 0.05,
+        (i % 2) * (Math.PI / 2),
+        style,
+        r,
+      );
+    tree(g, 0, 0, 0.7, 'leaf', r);
+    return style.family === 'court' || style.family === 'cupola' ? C.earth : C.grass;
+  };
 
 /** Life on a built plot in the close view: townsfolk, a barrel or crates, a lamp post. */
 export function props(g: THREE.Object3D, ground: string, r: Rng) {
@@ -755,6 +891,204 @@ export const BUILDERS: Record<string, Builder> = {
     flag(g, 0, 0.34, 0, C.roof, 0.22);
     return C.earth;
   },
+  // ---- trades with a shape of their own
+  smithy: (g, r) => {
+    // an open forge under a lean-to, the anvil out front
+    house(g, -0.16, -0.12, 0.36, 0.3, 0.2, { wall: C.stone, roof: C.dark });
+    box(g, 0.34, 0.02, 0.36, C.dark, 0.2, 0.22, -0.08).rotation.z = -0.22;
+    for (const z of [-0.22, 0.08]) box(g, 0.025, 0.2, 0.025, C.timber, 0.34, 0, z);
+    box(g, 0.16, 0.1, 0.14, C.stone2, 0.18, 0, -0.14);
+    box(g, 0.1, 0.02, 0.08, '#ef8433', 0.18, 0.1, -0.14);
+    chimney(g, -0.2, 0.26, -0.14, 0.16);
+    cyl(g, 0.035, 0.045, 0.07, C.timber, 0.16, 0, 0.22, 7);
+    box(g, 0.12, 0.035, 0.045, C.black, 0.17, 0.07, 0.22);
+    pile(g, -0.3, 0.3, '#4a4646', 4, r);
+    return C.dirt;
+  },
+  tannery: g => {
+    house(g, -0.18, -0.24, 0.4, 0.24, 0.16, { wall: C.wood, roof: C.roof2 });
+    for (const [i, c] of ['#8a4a2c', '#c79a5c', '#5e3a26'].entries()) {
+      cyl(g, 0.1, 0.1, 0.06, C.timber, -0.28 + i * 0.25, 0, 0.12, 9);
+      cyl(g, 0.082, 0.082, 0.012, c, -0.28 + i * 0.25, 0.055, 0.12, 9);
+    }
+    // hides on stretching frames
+    for (const x of [0.16, 0.36]) {
+      box(g, 0.17, 0.02, 0.02, C.timber, x, 0.22, -0.24);
+      for (const s of [-1, 1]) box(g, 0.02, 0.24, 0.02, C.timber, x + s * 0.08, 0, -0.24);
+      box(g, 0.12, 0.15, 0.01, '#c78f5c', x, 0.055, -0.235);
+    }
+    return C.dirt;
+  },
+  weaver: g => {
+    house(g, 0, -0.2, 0.56, 0.28, 0.2, { wall: C.wall, roof: C.roof });
+    // dyed cloth drying on lines
+    for (const [i, c] of ['#a63f3a', '#3f6f9a', '#d0a23c'].entries()) {
+      for (const s of [-1, 1]) box(g, 0.018, 0.2, 0.018, C.timber, s * 0.32, 0, 0.1 + i * 0.13);
+      box(g, 0.62, 0.008, 0.008, C.white, 0, 0.19, 0.1 + i * 0.13);
+      for (const x of [-0.18, 0.06])
+        box(g, 0.19, 0.13, 0.008, c, x + i * 0.05, 0.06, 0.1 + i * 0.13);
+    }
+    return C.grass;
+  },
+  sawmill: g => {
+    box(g, 0.62, 0.02, 0.36, C.roof2, -0.04, 0.27, -0.14).rotation.x = 0.16;
+    for (const x of [-0.3, 0.22])
+      for (const z of [-0.28, 0]) box(g, 0.03, 0.27, 0.03, C.timber, x, 0, z);
+    const blade = cyl(g, 0.13, 0.13, 0.012, '#c3c8cd', -0.02, 0.05, -0.14, 12);
+    blade.rotation.x = Math.PI / 2;
+    box(g, 0.56, 0.07, 0.1, C.wood, -0.04, 0, -0.14);
+    for (let k = 0; k < 6; k++) {
+      const n = k < 3 ? 0 : k < 5 ? 1 : 2;
+      const m = cyl(g, 0.045, 0.045, 0.6, k % 2 ? C.wood : '#a97a4a', 0, 0, 0, 7);
+      m.rotation.z = Math.PI / 2;
+      m.position.set(-0.08, 0.045 + n * 0.078, 0.2 + (k % 3) * 0.09 + (n ? 0.045 : 0));
+    }
+    for (let k = 0; k < 4; k++)
+      box(g, 0.12, 0.022, 0.36, k % 2 ? '#d9b27a' : '#c79a5c', 0.38, k * 0.024, 0.24);
+    return C.dirt;
+  },
+  mint: g => {
+    box(g, 0.6, 0.06, 0.5, C.stone);
+    box(g, 0.48, 0.26, 0.38, C.stone, 0, 0.06, -0.02);
+    add(g, new THREE.ConeGeometry(0.36, 0.16, 4), C.teal, 0, 0.4, -0.06).rotation.y = Math.PI / 4;
+    // the sign of the house: a great coin over the door
+    const coin = cyl(g, 0.09, 0.09, 0.025, C.gold, 0, 0, 0, 12);
+    coin.rotation.x = Math.PI / 2;
+    coin.position.set(0, 0.27, 0.19);
+    box(g, 0.1, 0.13, 0.02, C.timber, 0, 0.06, 0.18);
+    for (const [x, n] of [
+      [-0.24, 3],
+      [-0.15, 2],
+      [0.22, 3],
+    ] as const)
+      cyl(g, 0.034, 0.034, 0.022 * n, C.gold, x, 0, 0.34, 9);
+    return C.paved;
+  },
+  laboratory: g => {
+    house(g, -0.1, -0.08, 0.5, 0.34, 0.24, { wall: '#c08a6c', roof: C.dark });
+    // a glasshouse and a still
+    add(g, prism(0.2, 0.1, 0.34), '#a9d2d6', 0.3, 0.14, -0.08);
+    box(g, 0.19, 0.14, 0.33, '#c4e0e0', 0.3, 0, -0.08);
+    ball(g, 0.075, '#c8803e', -0.2, 0.08, 0.3);
+    rod(g, '#c8803e', [-0.2, 0.14, 0.3], [-0.02, 0.18, 0.3], 0.014, 0.01);
+    rod(g, '#c8803e', [-0.02, 0.18, 0.3], [0.05, 0.03, 0.3], 0.01, 0.008);
+    cyl(g, 0.045, 0.05, 0.08, '#c4e0e0', 0.07, 0, 0.3, 7);
+    chimney(g, -0.24, 0.3, -0.1, 0.16, '#8a5a45');
+    return C.paved;
+  },
+  'power-plant': g => {
+    box(g, 0.56, 0.26, 0.36, '#a96b51', -0.12, 0, -0.1);
+    box(g, 0.6, 0.03, 0.4, C.dark, -0.12, 0.26, -0.1);
+    for (let i = 0; i < 4; i++)
+      box(g, 0.06, 0.14, 0.012, '#f2d58c', -0.32 + i * 0.135, 0.07, 0.084);
+    for (const x of [0.24, 0.37]) {
+      cyl(g, 0.04, 0.06, 0.72, '#8c4c38', x, 0, -0.22, 8);
+      cyl(g, 0.047, 0.047, 0.04, '#e9dcc6', x, 0.62, -0.22, 8);
+      ball(g, 0.06, '#cfc7b9', x + 0.03, 0.8, -0.24);
+    }
+    // the line leaves on poles
+    for (const x of [-0.36, 0, 0.36]) {
+      box(g, 0.018, 0.3, 0.018, C.timber, x, 0, 0.36);
+      box(g, 0.1, 0.014, 0.014, C.timber, x, 0.27, 0.36);
+    }
+    for (const z of [0.33, 0.39]) box(g, 0.74, 0.005, 0.005, C.black, 0, 0.285, z);
+    return C.paved;
+  },
+  'paper-mill': g => {
+    water(g, 0.38, 0, 0.24, 1);
+    house(g, -0.06, -0.12, 0.5, 0.36, 0.24, { wall: '#c89a78', roof: C.dark });
+    const w = add(g, new THREE.TorusGeometry(0.15, 0.022, 4, 10), C.timber, 0.24, 0.13, -0.1);
+    w.rotation.y = Math.PI / 2;
+    for (let k = 0; k < 3; k++) {
+      const s = box(g, 0.04, 0.29, 0.02, C.wood, 0.24, 0, -0.1);
+      s.position.y = 0.13;
+      s.rotation.x = (k * Math.PI) / 3;
+    }
+    for (let k = 0; k < 3; k++)
+      for (let n = 0; n < 3 - k; n++)
+        box(
+          g,
+          0.13,
+          0.045,
+          0.11,
+          k % 2 ? '#fffaf0' : '#efe6d2',
+          -0.34 + n * 0.14 + k * 0.07,
+          k * 0.045,
+          0.3,
+        );
+    chimney(g, -0.2, 0.3, -0.14, 0.2, '#8a5a45');
+    return C.paved;
+  },
+  cannery: g => {
+    water(g, 0, 0.38, 1, 0.24);
+    box(g, 1, 0.04, 0.08, C.wood, 0, 0, 0.24);
+    house(g, -0.08, -0.12, 0.62, 0.34, 0.22, { wall: '#b9705a', roof: '#6f7f86' });
+    chimney(g, 0.16, 0.28, -0.16, 0.22, '#8a5a45');
+    for (let k = 0; k < 7; k++)
+      cyl(
+        g,
+        0.032,
+        0.032,
+        0.05,
+        k % 2 ? '#c5ccd0' : '#c4473a',
+        0.3 + (k % 3) * 0.075,
+        Math.floor(k / 3) * 0.05,
+        0.12,
+        8,
+      );
+    boat(g, -0.24, 0.4, 1.5, 1.1);
+    return C.paved;
+  },
+  'pumping-station': g => {
+    // a beam engine: the tall house, the rocking beam and its pit
+    house(g, -0.14, -0.08, 0.3, 0.32, 0.4, { wall: '#b97a5c', roof: C.dark });
+    const beam = box(g, 0.56, 0.045, 0.05, C.black, 0.1, 0.36, -0.08);
+    beam.rotation.z = -0.12;
+    rod(g, '#5d646b', [0.35, 0.36, -0.08], [0.35, 0.04, -0.08], 0.013);
+    cyl(g, 0.13, 0.14, 0.05, C.stone, 0.35, 0, -0.08, 10);
+    cyl(g, 0.1, 0.1, 0.01, C.water, 0.35, 0.048, -0.08, 10);
+    for (const z of [0.22, 0.3])
+      rod(g, '#6c747a', [-0.45, 0.05, z], [0.45, 0.05, z], 0.028, 0.028, 6);
+    cyl(g, 0.035, 0.05, 0.6, '#8c4c38', -0.36, 0, -0.26, 7);
+    return C.paved;
+  },
+  'war-college': g => {
+    house(g, 0, -0.26, 0.82, 0.24, 0.24, { wall: C.stone, roof: C.teal });
+    for (const s of [-1, 1]) {
+      cyl(g, 0.09, 0.1, 0.38, C.stone, s * 0.41, 0, -0.26, 8);
+      cone(g, 0.12, 0.14, C.teal, s * 0.41, 0.38, -0.26, 8);
+    }
+    box(g, 0.82, 0.012, 0.46, C.dirt, 0, 0, 0.18);
+    // targets and a gun on the drill ground
+    for (const x of [-0.28, -0.1]) {
+      const t = cyl(g, 0.065, 0.065, 0.02, C.white, 0, 0, 0, 10);
+      t.rotation.x = Math.PI / 2 - 0.2;
+      t.position.set(x, 0.09, 0.2);
+      cyl(g, 0.025, 0.025, 0.024, C.roof, 0, 0, 0, 8).position.set(x, 0.09, 0.205);
+    }
+    rod(g, '#8f6a2c', [0.14, 0.05, 0.24], [0.34, 0.1, 0.24], 0.026, 0.018, 7);
+    for (const z of [0.19, 0.29])
+      cyl(g, 0.045, 0.045, 0.014, C.timber, 0, 0, 0, 9).position.set(0.18, 0.045, z);
+    flag(g, 0, 0.4, -0.26, C.gold, 0.24);
+    return C.earth;
+  },
+  'counting-house': g => {
+    // a tall gabled merchant's house with a hoist
+    for (const [x, h, c] of [
+      [-0.19, 0.42, '#c98b5e'],
+      [0.13, 0.5, '#e8d3a6'],
+    ] as const) {
+      box(g, 0.3, h, 0.4, c, x, 0, -0.06);
+      add(g, prism(0.33, 0.2, 0.42), C.roof2, x, h, -0.06);
+      for (const y of [0.12, 0.27])
+        for (const s of [-1, 1]) box(g, 0.05, 0.07, 0.012, '#3d4f5c', x + s * 0.075, y, 0.146);
+    }
+    box(g, 0.02, 0.02, 0.16, C.timber, 0.13, 0.56, 0.2);
+    box(g, 0.005, 0.24, 0.005, C.black, 0.13, 0.32, 0.27);
+    box(g, 0.09, 0.08, 0.09, C.wood, 0.13, 0.24, 0.27);
+    for (const x of [-0.3, -0.18]) box(g, 0.1, 0.1, 0.1, C.wheat2, x, 0, 0.3);
+    return C.paved;
+  },
   /** a plot with stakes and string: nothing planned here yet */
   empty: g => {
     for (const [x, z] of [
@@ -775,23 +1109,11 @@ export const BUILDERS: Record<string, Builder> = {
 
 /** Buildings that share a look with another (until they get their own model). */
 const ALIAS: Record<string, string> = {
-  cannery: 'workshop',
-  sawmill: 'lumber-mill',
-  'pumping-station': 'foundry',
-  laboratory: 'observatory',
-  mint: 'bank',
-  smithy: 'workshop',
-  tannery: 'workshop',
-  weaver: 'workshop',
   engineers: 'workshop',
-  'counting-house': 'guild-hall',
   'royal-granaries': 'granary',
   'royal-forest': 'woodlot',
   academy: 'university',
-  'war-college': 'barracks',
   ironworks: 'factory',
-  'paper-mill': 'factory',
-  'power-plant': 'factory',
 };
 export const builderFor = (type: string) => BUILDERS[type] ?? BUILDERS[ALIAS[type] ?? ''];
 
@@ -1265,7 +1587,9 @@ export class CityScene3D {
             ? scaffold
             : s.type === 'town-hall' && this.view
               ? civicHall(this.view.style)
-              : (builderFor(s.type) ?? generic(s.group));
+              : s.type === 'houses' && this.view
+                ? street(this.view.style)
+                : (builderFor(s.type) ?? generic(s.group));
       const ground = make(t, rr) || C.grass;
       if (s?.type && s.built) props(t, ground, rr);
       const top = add(t, new THREE.BoxGeometry(TILE, 0.06, TILE), ground, 0, -0.03, 0);
@@ -1514,45 +1838,215 @@ export function civicHall({ age, family, accent, tier }: ReturnType<typeof cityS
   };
 }
 
-export function fleetModel(g: THREE.Group, l: Loadout, colour: string) {
+/**
+ * A ship by its fittings: the hull sets the profile, the rig the sail plan, the weapon what shows
+ * on deck. Kept short enough that the coast beside its hex stays in view.
+ */
+export function fleetModel(g: THREE.Group, l: Loadout, banner: string) {
+  const colour = cloth(banner);
   const ship = new THREE.Group();
   g.add(ship);
-  ship.rotation.y = 0.48;
-  ship.scale.setScalar(0.61);
-  const tall = ['carrack', 'galleon', 'cog'].includes(l.armour);
-  const depth = tall ? 1.35 : l.armour === 'dugout' ? 0.56 : 0.86;
-  add(ship, loftMesh(hull), tall ? '#4e2b1e' : '#94562f', 0, 0, 0).scale.set(
-    1,
-    depth,
-    tall ? 1.15 : 0.86,
-  );
-  const deck = 0.18 * depth;
-  box(ship, 0.72, 0.024, 0.2, '#d49e58', -0.03, deck);
-  if (tall) box(ship, 0.19, 0.115, 0.2, colour, -0.32, deck);
-  if (l.mount === 'oars' || l.armour === 'galley-hull') {
-    for (let j = -2; j <= 2; j++)
-      box(ship, 0.018, 0.017, 0.53, C.timber, j * 0.13, deck - 0.025).rotation.y = -0.24;
+  ship.rotation.y = 0.42;
+  ship.scale.setScalar(0.53);
+  const tall = l.armour === 'carrack' || l.armour === 'galleon' || l.armour === 'cog';
+  const canoe = l.armour === 'dugout',
+    long = l.armour === 'longship',
+    galley = l.armour === 'galley-hull';
+  const wood = tall ? '#6a3f27' : long ? '#8b5a33' : '#a0653a',
+    pale = '#d8a765',
+    dark = '#4a2d1d';
+  // hull: keel, bilge and a sheer line that rises at both ends
+  const beam = canoe ? 0.075 : tall ? 0.15 : long ? 0.1 : 0.115;
+  const side = canoe ? 0.085 : tall ? 0.2 : 0.13;
+  const bow = canoe ? 0.03 : long ? 0.17 : tall ? 0.1 : 0.08,
+    stern = canoe ? 0.02 : long ? 0.15 : tall ? 0.17 : 0.1;
+  const section = (x: number, w: number, y0: number, y1: number): [Vec, Vec, Vec, Vec, Vec] => [
+    [x, y1, w],
+    [x, y0 + (y1 - y0) * 0.35, w * 0.82],
+    [x, y0, 0],
+    [x, y0 + (y1 - y0) * 0.35, -w * 0.82],
+    [x, y1, -w],
+  ];
+  const ribs = [
+    section(-0.42, beam * (tall ? 0.62 : 0.12), side * 0.45, side + stern),
+    section(-0.28, beam * 0.86, 0.01, side + stern * 0.45),
+    section(0, beam, 0, side),
+    section(0.24, beam * 0.8, 0.01, side + bow * 0.3),
+    section(0.44, 0.006, side * 0.5, side + bow),
+  ];
+  const planks: number[] = [],
+    deckTop: number[] = [],
+    wale: number[] = [];
+  const quad = (out: number[], a: Vec, b: Vec, c: Vec, d: Vec) =>
+    out.push(...a, ...b, ...c, ...b, ...d, ...c);
+  for (let i = 1; i < ribs.length; i++) {
+    const p = ribs[i - 1],
+      q = ribs[i];
+    for (let k = 0; k < 4; k++) quad(planks, p[k], p[k + 1], q[k], q[k + 1]);
+    const low = (v: Vec): Vec => [v[0], v[1] - 0.035, v[2] * 0.94];
+    quad(deckTop, low(p[0]), low(q[0]), low(p[4]), low(q[4]));
+    // a painted band under the rail, in the people's colour
+    for (const k of [0, 4]) {
+      const out = (v: Vec, dy: number): Vec => [v[0], v[1] + dy, v[2] * 1.03];
+      quad(wale, out(p[k], 0.004), out(q[k], 0.004), out(p[k], -0.03), out(q[k], -0.03));
+    }
   }
-  if (l.mount !== 'oars') {
-    for (const x of l.mount === 'full-rig' ? [-0.24, 0.09, 0.31] : [0]) {
-      const h = x > 0.2 ? 0.47 : 0.69;
-      cyl(ship, 0.011, 0.018, h, C.timber, x, deck);
-      if (l.kit === 'lookout') cyl(ship, 0.052, 0.035, 0.045, C.timber, x, deck + h - 0.03);
-      if (l.mount === 'lateen-sail') {
-        add(ship, prism(0.64, 0.42, 0.018), C.white, x, deck + 0.12, 0).rotation.z = 0.36;
-      } else {
-        const width = l.mount === 'full-rig' ? 0.27 : 0.44;
-        const sail = box(ship, width, h * 0.58, 0.026, '#fff2ce', x, deck + 0.14);
-        sail.rotation.y = 0.39;
-        box(ship, width + 0.015, 0.045, 0.031, colour, x, deck + 0.16).rotation.y = 0.39;
-        box(ship, width + 0.06, 0.023, 0.034, C.timber, x, deck + 0.14 + h * 0.58).rotation.y =
-          0.39;
+  const back = ribs[0];
+  planks.push(
+    ...back[0],
+    ...back[4],
+    ...back[1],
+    ...back[1],
+    ...back[4],
+    ...back[3],
+    ...back[1],
+    ...back[3],
+    ...back[2],
+  );
+  const both = { side: THREE.DoubleSide };
+  add(ship, soup(planks), wood, 0, 0, 0, both);
+  add(ship, soup(deckTop), pale, 0, 0, 0, both);
+  add(ship, soup(wale), canoe ? dark : colour, 0, 0, 0, both);
+  const deck = side - 0.035;
+  if (tall) {
+    // castles fore and aft, with a lit stern
+    box(ship, 0.17, 0.12, beam * 1.4, wood, -0.33, side + 0.02);
+    box(ship, 0.19, 0.018, beam * 1.55, pale, -0.33, side + 0.14);
+    box(ship, 0.012, 0.05, beam * 0.95, '#f0c566', -0.421, side + 0.06);
+    if (l.armour === 'galleon') {
+      box(ship, 0.1, 0.075, beam * 1.25, wood, -0.36, side + 0.155);
+      box(ship, 0.12, 0.016, beam * 1.4, colour, -0.36, side + 0.23);
+    }
+    if (l.armour !== 'galleon') box(ship, 0.1, 0.075, beam * 1.1, wood, 0.3, side + 0.03);
+    rod(ship, dark, [0.38, side + 0.07, 0], [0.6, side + 0.19, 0], 0.012, 0.006);
+  }
+  if (long || galley) {
+    // a carved prow
+    tube(
+      ship,
+      wood,
+      [
+        [0.42, side + bow * 0.6, 0, 0.012, 0.03],
+        [0.47, side + bow + 0.05, 0, 0.012, 0.022],
+        [0.445, side + bow + 0.1, 0, 0.01, 0.018],
+        [0.49, side + bow + 0.1, 0, 0.004],
+      ],
+      4,
+    );
+    for (let i = 0; i < 5; i++)
+      for (const z of [-1, 1]) {
+        const d = cyl(
+          ship,
+          0.036,
+          0.036,
+          0.012,
+          i % 2 ? '#e9dcbd' : colour,
+          -0.24 + i * 0.115,
+          0,
+          0,
+          8,
+        );
+        d.rotation.x = Math.PI / 2;
+        d.position.set(-0.24 + i * 0.115, side - 0.005, z * beam * 1.04);
       }
+  }
+  if (l.mount === 'oars' || galley || long || canoe) {
+    const n = canoe ? 2 : 5;
+    for (let j = 0; j < n; j++)
+      for (const z of [-1, 1]) {
+        const x = (j - (n - 1) / 2) * (canoe ? 0.24 : 0.12);
+        rod(
+          ship,
+          '#c79a5c',
+          [x, deck + 0.03, z * beam * 0.6],
+          [x - 0.07, 0.005, z * (beam + 0.17)],
+          0.007,
+          0.011,
+        );
+      }
+  }
+  if (l.mount !== 'oars' && !canoe) {
+    const masts = l.mount === 'full-rig' ? [-0.2, 0.07, 0.27] : tall ? [0.02] : [0.03];
+    for (const [i, x] of masts.entries()) {
+      const h = masts.length === 1 ? 0.62 : i === 1 ? 0.7 : i ? 0.56 : 0.6;
+      rod(ship, dark, [x, deck, 0], [x, deck + h, 0], 0.015, 0.008, 5);
+      if (l.kit === 'lookout') cyl(ship, 0.045, 0.03, 0.045, C.timber, x, deck + h * 0.86, 0, 6);
+      if (l.mount === 'lateen-sail') {
+        // a slanted yard and one great triangular sail
+        const a: Vec = [x + 0.26, deck + 0.1, 0.05],
+          b: Vec = [x - 0.24, deck + h + 0.12, 0.05],
+          c: Vec = [x - 0.26, deck + 0.1, 0.09],
+          m: Vec = [x - 0.08, deck + h * 0.42, 0.13];
+        rod(ship, dark, a, b, 0.009, 0.006);
+        add(
+          ship,
+          soup([...a, ...b, ...m, ...b, ...c, ...m, ...c, ...a, ...m]),
+          '#fbf0d6',
+          0,
+          0,
+          0,
+          both,
+        );
+      } else {
+        const w = masts.length === 1 ? 0.42 : 0.3 - (i === 1 ? -0.03 : 0.02);
+        const tiers =
+          masts.length === 1
+            ? [[0.14, h * 0.68, 1]]
+            : [
+                [0.12, h * 0.42, 1],
+                [0.12 + h * 0.46, h * 0.32, 0.74],
+              ];
+        for (const [y0, tall_, k] of tiers) {
+          const rig = new THREE.Group();
+          rig.position.set(x + 0.012, deck + y0, 0);
+          // braced round, so the cloth faces the viewer
+          rig.rotation.y = -1.45;
+          ship.add(rig);
+          add(rig, sailGeometry(w * k, tall_, 0.075, 0.86), '#fbf0d6', 0, 0, 0, both);
+          // the people's colour as a broad stripe down the mainsail
+          if (k === 1 && (masts.length === 1 || i === 1))
+            add(rig, sailGeometry(w * 0.3, tall_ * 0.99, 0.078, 0.9), colour, 0.006, 0, 0, both);
+          rod(rig, dark, [0, tall_ + 0.004, -w * k * 0.5], [0, tall_ + 0.004, w * k * 0.5], 0.008);
+        }
+      }
+      // a pennant streaming from the masthead
+      add(
+        ship,
+        soup([x, deck + h + 0.045, 0, x, deck + h, 0, x + 0.13, deck + h + 0.016, 0.03]),
+        colour,
+        0,
+        0,
+        0,
+        both,
+      );
     }
   }
   if (l.weapon === 'broadside' || l.weapon === 'deck-guns') {
-    for (const i of [-1, 0, 1]) box(ship, 0.047, 0.052, 0.45, '#232738', i * 0.16, deck + 0.019);
+    const n = l.weapon === 'broadside' ? 5 : 3;
+    for (let i = 0; i < n; i++)
+      for (const z of [-1, 1]) {
+        const x = (i - (n - 1) / 2) * 0.1 - 0.02;
+        box(ship, 0.04, 0.036, 0.008, '#2b2320', x, side * 0.5, z * beam * 0.97);
+        rod(
+          ship,
+          '#3b3d42',
+          [x, side * 0.6, z * beam * 0.9],
+          [x, side * 0.62, z * (beam + 0.045)],
+          0.011,
+        );
+      }
   } else if (l.weapon === 'ram') {
-    box(ship, 0.24, 0.045, 0.053, '#c08a37', 0.49, 0.08);
+    tube(
+      ship,
+      '#c08a37',
+      [
+        [0.36, 0.05, 0, 0.03],
+        [0.56, 0.035, 0, 0.007],
+      ],
+      5,
+    );
+  } else if (l.weapon === 'ballista') {
+    rod(ship, C.timber, [0.12, deck + 0.05, 0], [0.32, deck + 0.09, 0], 0.012);
+    rod(ship, dark, [0.27, deck + 0.085, -0.075], [0.27, deck + 0.085, 0.075], 0.009);
   }
 }

@@ -24,7 +24,7 @@ import { absorbCost, absorbProblem, standing, tributeTo } from '../engine/indepe
 import { identity, tagCounts } from '../engine/mods.ts';
 import type { Bundle, GameState, Offer } from '../engine/types.ts';
 import { TagChip } from './CultureDialog.tsx';
-import { Art, Chip, Delta, GoodIcon, Ico, InfoButton } from './bits.tsx';
+import { Art, Chip, Delta, Emblem, GoodIcon, Ico, InfoButton } from './bits.tsx';
 import { leaderArt } from './leaderArt.ts';
 import { TraitChips } from './RulerPicker.tsx';
 import './declutter-world.css';
@@ -516,7 +516,7 @@ function LeaderTags({ game, civId, them }: { game: GameState; civId: number; the
       )}
       {pers && (
         <span className="w-tag" title={pers.note}>
-          {pers.name}
+          <Emblem k={`personality/${pers.id}`} size={22} /> {pers.name}
         </span>
       )}
       {ambition && (
@@ -529,7 +529,8 @@ function LeaderTags({ game, civId, them }: { game: GameState; civId: number; the
           className="w-tag intent-war"
           title="They yielded after a lost war: out of the Conquest race, paying tribute, until they rise again"
         >
-          Protectorate of {c.overlord === civId ? 'you' : `the ${game.civs[c.overlord].name}`}
+          <Emblem k="icon/protectorate" size={20} /> Protectorate of{' '}
+          {c.overlord === civId ? 'you' : `the ${game.civs[c.overlord].name}`}
         </span>
       )}
       {intent.level !== 'war' && (

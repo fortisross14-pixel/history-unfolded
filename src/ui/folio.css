@@ -128,3 +128,26 @@
   max-height: 96%;
   max-width: 96%;
 }
+
+/* an event with its own painting: the scene large, its name on the paper beside it */
+.folio-painted {
+  height: clamp(130px, 26vh, 240px);
+}
+.folio .folio-scene {
+  right: 4%;
+  top: 3%;
+  height: 94%;
+  max-width: 62%;
+  filter: none;
+}
+.folio-painted > span {
+  left: 5%;
+  max-width: 32%;
+  color: #3b2716;
+  text-shadow: none;
+}
+.emblem {
+  vertical-align: middle;
+  object-fit: contain;
+  flex: none;
+}

@@ -30,7 +30,7 @@ import {
 } from '../engine/dynasty.ts';
 import { TIER_NAME } from '../engine/economy.ts';
 import type { City, GameState } from '../engine/types.ts';
-import { Ico, InfoButton } from './bits.tsx';
+import { Art, Ico, InfoButton } from './bits.tsx';
 
 interface Props {
   game: GameState;
@@ -159,10 +159,19 @@ export function DynastiesDialog({ game, civId, report, onClose }: Props) {
             return (
               <div key={d.id} className={`house ${isRuler ? 'ruler' : ''}`}>
                 <div className="house-head">
+                  <Art
+                    k={`crest/${d.name.replace(' the Younger', '').toLowerCase()}`}
+                    size={40}
+                    className="emblem"
+                  />
                   <span className="swatch" style={{ background: d.color }} />
                   <b>House {d.name}</b>
                   {isRuler && <span className="tier-pill">{demo ? 'leads' : 'rules'}</span>}
-                  {rebel?.id === d.id && <span className="war-pill">in revolt</span>}
+                  {rebel?.id === d.id && (
+                    <span className="war-pill">
+                      <Art k="icon/revolt" size={16} className="emblem" /> in revolt
+                    </span>
+                  )}
                 </div>
                 <div className="house-bar" title={`${Math.round(pw.share * 100)}% of the realm`}>
                   <span style={{ width: `${pw.share * 100}%`, background: d.color }} />

@@ -189,7 +189,8 @@ npm run check:perf           # map frame times with the CPU slowed 4x
   settlers, land them, fight at sea, bombard the shore. Ports trade by sea.
 - **Diplomacy**: opinion with reasons and memories, deals (gold, goods, per-turn trade), pacts,
   alliances that drag allies into wars, AI offers and tribute demands.
-- WASD or the arrow keys move the map; `?` lists all keys.
+- WASD or the arrow keys move the map; `1` to `4`, `R`, `C`, `G`, `V` and `F` open the realm
+  screens, `H` goes home, `,` and `.` step through settlements or forces; `?` lists all keys.
 - Fog of war, path preview with turn markers, go-to orders across turns, saved games with
   autosaves.
 - Rival peoples expand (by sea too), design and equip troops and ships, gather armies for

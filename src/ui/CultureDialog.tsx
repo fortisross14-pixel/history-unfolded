@@ -138,7 +138,13 @@ export function CultureDialog({ game, civ, perTurn, onPick, onBuy, onMajor, onCl
                   <b style={{ color: DOMAINS[d].color }}>{DOMAINS[d].name}</b>
                 </span>
                 <span className="tome-major-mini">
-                  <Ico name="crown" fallback="♛" size={16} /> {MAJORS[d].name}
+                  <Art
+                    k={`major/${d}`}
+                    size={24}
+                    className="emblem"
+                    fallback={<Ico name="crown" fallback="♛" size={16} />}
+                  />{' '}
+                  {MAJORS[d].name}
                 </span>
                 <MajorEffs d={d} />
                 {why ? (
@@ -185,7 +191,12 @@ export function CultureDialog({ game, civ, perTurn, onPick, onBuy, onMajor, onCl
         </div>
         <div className="mission-grid">{t.offered.map(m => missionCard(m, t.age))}</div>
         <div className={`major-card ${t.major}`} style={{ borderColor: DOMAINS[d].color }}>
-          <Ico name="crown" fallback="♛" size={28} />
+          <Art
+            k={`major/${d}`}
+            size={36}
+            className="emblem"
+            fallback={<Ico name="crown" fallback="♛" size={28} />}
+          />
           <div>
             <b>{MAJORS[d].name}</b>
             <small className="muted"> {MAJORS[d].note}</small>

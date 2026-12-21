@@ -22,7 +22,7 @@ import {
 } from '../engine/units.ts';
 import { cityEconomy, DISTRICT_CAP, TIER_NAME } from '../engine/economy.ts';
 import type { BattleRecord, GameState } from '../engine/types.ts';
-import { Chip, Delta, Ico, UnitPortrait } from './bits.tsx';
+import { Chip, Delta, Emblem, Ico, UnitPortrait } from './bits.tsx';
 import './declutter-city.css';
 import './r4-nav.css';
 
@@ -252,7 +252,8 @@ export function EmpireDialog({
                 setPicked([]);
               }}
             >
-              Group {picked.length} {picked.length === 1 ? 'army' : 'armies'}
+              <Emblem k="icon/army-group" size={22} /> Group {picked.length}{' '}
+              {picked.length === 1 ? 'army' : 'armies'}
             </button>
             <button className="small" onClick={() => setPicked([])}>
               Clear

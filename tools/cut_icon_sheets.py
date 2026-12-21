@@ -1,6 +1,6 @@
 """Cut the Ivory Codex icon sheets (art/source/icons-*.png) into icons the game loads.
 
-Usage:  python3 tools/cut_icon_sheets.py [--map] [sheet ...]
+Usage:  python3 tools/cut_icon_sheets.py [--map | --r9] [sheet ...]
         (sheet = file name without .png; none = all found; --map cuts the map sheets instead)
 Needs:  Pillow and numpy
 
@@ -11,7 +11,7 @@ public/sprites/art/<group>/<name>.webp and merges the entries into public/sprite
 
 With --map it reads art/map-sheets.json (written by scripts/map-art-plan.ts) instead: troop, ship
 and settlement figures on flat magenta and terrain symbols on cream, each sheet with its own grid
-and output height.
+and output height. --r9 reads art/r9-sheets.json (written by scripts/r9-art-plan.ts).
 """
 import json
 import os
@@ -93,9 +93,9 @@ def cut(sheet):
 
 def main():
     args = sys.argv[1:]
-    plan = "map-sheets.json" if "--map" in args else "icon-sheets.json"
+    plan = next((f"{k}-sheets.json" for k in ("map", "r9") if f"--{k}" in args), "icon-sheets.json")
     sheets = json.load(open(os.path.join(ROOT, "art", plan)))
-    only = set(a for a in args if a != "--map")
+    only = set(a for a in args if not a.startswith("--"))
     manifest = json.load(open(MANIFEST)) if os.path.exists(MANIFEST) else {}
     done = 0
     for sheet in sheets:

@@ -15,7 +15,7 @@ import {
   tenetDue,
 } from '../engine/faith.ts';
 import type { Civ, GameState } from '../engine/types.ts';
-import { Ico, InfoButton } from './bits.tsx';
+import { Emblem, Ico, InfoButton } from './bits.tsx';
 import { ChoiceDetail, EffChips, EffList, modEffs, type Eff } from './NationDialog.tsx';
 
 /** What a tenet does, as effect chips. */
@@ -69,7 +69,9 @@ export function FaithDialog({
           onClick={() => onPick(t.id)}
           aria-pressed={chosen === t.id}
         >
-          <b title={t.note}>{t.name}</b>
+          <b title={t.note}>
+            <Emblem k={`tenet/${t.id}`} /> {t.name}
+          </b>
           <EffChips effs={tenetEffs(t)} />
         </button>
       ))}

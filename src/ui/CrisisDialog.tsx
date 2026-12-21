@@ -1,6 +1,6 @@
 import { activeCrisis, crisisRisks, respondCrisis } from '../engine/crises.ts';
 import type { Civ, GameState } from '../engine/types.ts';
-import { Chip, InfoButton } from './bits.tsx';
+import { Chip, Emblem, InfoButton } from './bits.tsx';
 import { EffectChips } from './RealmEventDialog.tsx';
 
 /**
@@ -31,7 +31,7 @@ export function CrisisDialog({
       >
         <header>
           <h2>
-            {a ? a.def.name : 'Crises'}{' '}
+            {a && <Emblem k={`crisis/${a.def.id}`} size={32} />} {a ? a.def.name : 'Crises'}{' '}
             {a && (
               <small className="chips w-inline">
                 <Chip icon="hourglass" n={a.left} title="Turns left at most" />
@@ -81,7 +81,9 @@ export function CrisisDialog({
           <ul className="crisis-risks">
             {risks.map(r => (
               <li key={r.def.id} className="w-risk">
-                <b>{r.def.name}</b>
+                <b>
+                  <Emblem k={`crisis/${r.def.id}`} size={24} /> {r.def.name}
+                </b>
                 <span className="w-meter" aria-hidden>
                   <span style={{ width: `${Math.min(100, Math.round(r.value * 100))}%` }} />
                 </span>

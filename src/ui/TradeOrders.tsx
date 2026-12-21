@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { GOODS } from '../data/goods.ts';
 import { addOrder, MAX_ORDERS, ordersOf, orderText, removeOrder } from '../engine/tradeOrders.ts';
 import type { GameState } from '../engine/types.ts';
-import { GoodIcon, InfoButton } from './bits.tsx';
+import { Emblem, GoodIcon, InfoButton } from './bits.tsx';
 
 /**
  * Standing trade orders on the Goods screen: what each does and when it stops, why nothing was
@@ -27,7 +27,7 @@ export function TradeOrders({
   return (
     <section className="trade-orders">
       <h3 className="dc-h">
-        Standing orders{' '}
+        <Emblem k="icon/trade-order" size={24} /> Standing orders{' '}
         <InfoButton label="About standing orders">
           As each turn ends, a 10-turn deal is struck for an order whenever none for that good is
           running: buying from the cheapest seller up to your limit, or selling to the best bidder.

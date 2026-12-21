@@ -3,7 +3,7 @@ import { ERAS } from '../data/techs.ts';
 import { ambitionOf } from '../engine/ambition.ts';
 import { projectLine } from '../engine/projects.ts';
 import type { GameState } from '../engine/types.ts';
-import { Ico, InfoButton } from './bits.tsx';
+import { Art, Ico, InfoButton } from './bits.tsx';
 import {
   goalText,
   holdLeft,
@@ -21,6 +21,15 @@ const V_ICON: Record<string, string> = {
   diplomatic: 'victory-diplomacy',
   scientific: 'victory-science',
 };
+
+const VictoryIcon = ({ id }: { id: string }) => (
+  <Art
+    k={`victory/${id}`}
+    size={28}
+    className="emblem"
+    fallback={<Ico name={V_ICON[id] ?? 'laurel'} fallback="★" size={20} />}
+  />
+);
 
 /** The engine's progress line, cut to its numbers: "12% / 40%", "3 rivals left". */
 const short = (t: string) =>
@@ -106,8 +115,7 @@ export function VictoryDialog({ game, onClose }: { game: GameState; onClose: () 
               return (
                 <section key={v.id} className="victory-row locked">
                   <h3>
-                    <Ico name={V_ICON[v.id] ?? 'laurel'} fallback="★" size={20} /> {v.name}{' '}
-                    <small>off</small>
+                    <VictoryIcon id={v.id} /> {v.name} <small>off</small>
                   </h3>
                 </section>
               );
@@ -118,7 +126,7 @@ export function VictoryDialog({ game, onClose }: { game: GameState; onClose: () 
             return (
               <section key={v.id} className={`victory-row ${open ? '' : 'locked'}`}>
                 <h3>
-                  <Ico name={V_ICON[v.id] ?? 'laurel'} fallback="★" size={20} /> {v.name}{' '}
+                  <VictoryIcon id={v.id} /> {v.name}{' '}
                   {!open && (
                     <small>
                       <Ico name="lock" fallback="🔒" size={12} /> {opensText(v)}

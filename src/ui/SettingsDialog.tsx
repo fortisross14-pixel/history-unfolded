@@ -1,3 +1,4 @@
+import { Emblem } from './bits.tsx';
 import { useState } from 'react';
 import { InstallButton } from './InstallButton.tsx';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type Settings } from './settings.ts';
@@ -30,7 +31,9 @@ export function SettingsDialog({
     on: (v: T) => void,
   ) => (
     <div className="setting">
-      <span>{label}</span>
+      <span>
+        {label === 'Sound' && <Emblem k="icon/volume" size={22} />} {label}
+      </span>
       <div className="setting-opts" role="radiogroup" aria-label={label}>
         {opts.map(([v, name]) => (
           <button
@@ -125,7 +128,9 @@ export function SettingsDialog({
             onMuted,
           )}
         <div className="setting">
-          <span>Effects volume</span>
+          <span>
+            <Emblem k="icon/effects" size={22} /> Effects volume
+          </span>
           <input
             type="range"
             min={0}
@@ -144,7 +149,9 @@ export function SettingsDialog({
           ] as const
         ).map(([k, label]) => (
           <div className="setting" key={k}>
-            <span>{label}</span>
+            <span>
+              <Emblem k={`icon/${k}`} size={22} /> {label}
+            </span>
             <input
               type="range"
               min={0}

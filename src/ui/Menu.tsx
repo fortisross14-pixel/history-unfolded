@@ -10,7 +10,7 @@ import { Atlas, MapPlate } from './Atlas.tsx';
 import { DIFFICULTIES, DIFFICULTY_ORDER, type Difficulty } from '../engine/difficulty.ts';
 import { VICTORY } from '../engine/victory.ts';
 import { SPEED_ORDER, SPEEDS, type Speed } from '../engine/speed.ts';
-import { InfoButton } from './bits.tsx';
+import { Emblem, InfoButton } from './bits.tsx';
 import { RulerPicker } from './RulerPicker.tsx';
 import { RULERS } from '../data/rulers.ts';
 import type { RulerSetup } from '../engine/types.ts';
@@ -321,7 +321,7 @@ export function Menu({
                   });
                 }}
               >
-                Starter campaign
+                <Emblem k="icon/starter" size={24} /> Starter campaign
               </button>
               <button
                 className="wide"

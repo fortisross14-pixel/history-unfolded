@@ -36,3 +36,15 @@ The cloud run used Node 24 and system Chromium. All 35 engine scripts completed,
 The first matched huge-map WebGL benchmark regressed from 12.1 ms mean and 24.2 ms p95 to 20.2 ms mean and 45.1 ms p95. Moving secondary trees and peaks out of the distant range and skipping terrain scans on camera moves was insufficient alone (20.2 / 51.2 ms). Limiting terrain buffer resolution below zoom 14 brought this to 15.2 / 33.7 ms. These are individual cloud runs with different draw counts. Compare only like-for-like renderer, seed, viewport and CPU throttle. The original random-map and fallback 2D timings are excluded.
 
 A trial using unlit terrain and cached sight measured 15.7 / 36.7 ms and was reverted. Keeping the hover outline separate from the selection and reach meshes brought the final run to **11.3 ms mean, 34.2 ms p95 and 79.6 ms maximum** across 140 draws. The reference had 139 draws, 12.1 ms mean, 24.2 ms p95 and 43.0 ms maximum. The mean improved by about 7%, but p95 remained about 41% slower. The performance script reports measurements and does not enforce a threshold. This misses the budget and needs further profiling of slow frames on representative hardware before release. The numbers are CPU draw durations, not presented frame intervals.
+
+## Round 9: models, getting about, and art still to come (21 Dec 2026)
+
+**Models.** Soldiers have posed arms, faces, hair and helmets and shields of their own shape. Horses, herd animals and wild beasts share one builder (`src/render/kit.ts`). Ships have ribbed hulls, castles, oars and billowed sails. Homes follow the realm's building tradition and age, twelve trades have their own building instead of borrowing another's, and hills, marshes and deposits have more relief. All of it is read from saved state and drawn from code.
+
+**Getting about.** Every realm screen carries the four areas and the tabs of the open one. Keys 1 to 4, R, C, G, V and F open screens, H goes home, comma and full stop step through settlements or forces, and the panel has matching arrows. Landscape tablets have the areas in a dock.
+
+**Rejected and fixed in review.** Reversed shield faces; hair hiding faces; hills poking through unit bases; sails edge-on; a phone screen that slid sideways when a late tab opened; a close button dropping to a second line on narrow screens; the open tab cut off at the edge. The phone walkthrough now checks the last three.
+
+**Measured.** Huge map, CPU slowdown 4x, old and new builds alternated on the same machine: p95 30.8 and 27.2 ms before, 35.4 and 26.5 ms after; mean 12.0 and 10.9 before, 11.4 and 10.7 after. The runs differ among themselves by more than the builds do. No real phone was measured.
+
+**Provisional.** 184 pictures in `art/R9-SHEETS.md` are planned and connected but not drawn. The cut and the screens were tried with placeholder sheets, which are not in the repository. The twelve reference plates were refreshed from the final build.

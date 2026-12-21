@@ -547,6 +547,26 @@ if (coastal) {
 if (await page.$('.modal-back')) await page.keyboard.press('Escape');
 const proposalBtn = await page.$('.modal.proposal button:not(.primary)');
 if (proposalBtn) await proposalBtn.click();
+// screen keys: open, go from one to the next, and close with the same key
+await page.evaluate(() =>
+  (globalThis as unknown as { document: any }).document.activeElement?.blur(),
+);
+for (const [key, modal, tab] of [
+  ['r', 'research', 'Research'],
+  ['g', 'goods-ledger', 'Goods'],
+  ['v', 'victory', 'Victory'],
+  ['1', 'empire', 'Land'],
+  ['3', 'nation', 'Nation'],
+]) {
+  await page.keyboard.press(key);
+  await page.waitForSelector(`.modal.${modal} > header .hub-row button.on:has-text("${tab}")`);
+}
+await page.focus('.hub-row button.on');
+await page.keyboard.press('ArrowRight');
+await page.waitForSelector('.modal.research > header .hub-row button.on:has-text("Research")');
+await page.keyboard.press('r');
+await page.waitForSelector('.modal', { state: 'detached' });
+console.log('screen keys open, switch and close; arrows move between tabs');
 await page.click('.rail-btn[aria-label="Diplomacy"]');
 await page.waitForSelector('.modal.peoples');
 await page.screenshot({ path: `${out}/10b-peoples.png` });

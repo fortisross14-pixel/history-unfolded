@@ -20,7 +20,7 @@ export function EventDialog({
   return (
     <div className="modal-back">
       <div className="modal confirm event" role="dialog" aria-modal="true" aria-label={e.title}>
-        <Folio techs={civ.techs} subject={e.id} caption={civ.name} />
+        <Folio techs={civ.techs} subject={e.id} event={e.id} caption={civ.name} />
         <p className="muted small">
           Turn {p.turn}
           {ctx.city ? ` · ${ctx.city.name}` : ''}

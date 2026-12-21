@@ -1,0 +1,292 @@
+/*
+ * Getting about (round 9). Every realm screen carries the same bar: four round buttons for the
+ * areas, then the tabs of the one you are in, so no screen has to be closed to reach another.
+ * Selectors start at :root to win over the earlier rounds whatever order the bundler loads them.
+ */
+:root .modal > header > .hub-tabs {
+  align-items: flex-end;
+  gap: 10px;
+  overflow: visible;
+  min-width: 0;
+  max-width: 100%;
+}
+:root .hub-tabs .hub-row {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 3px;
+  align-items: flex-end;
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* a tab cut at the edge fades, so it is plain that more follow */
+  mask-image: linear-gradient(90deg, #000 calc(100% - 18px), transparent);
+  padding-right: 18px;
+}
+:root .hub-tabs .hub-row::-webkit-scrollbar {
+  display: none;
+}
+:root .modal > header > .hub-tabs .hub-row button {
+  flex: none;
+}
+:root .hub-tabs .hub-switch {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  padding: 0 0 5px;
+}
+:root .modal > header > .hub-tabs .hub-switch button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  color: var(--ink, #3b2716);
+  background: #fffaf0;
+  border: 2px solid var(--im-gold, #c9a24a);
+  border-radius: 50%;
+  box-shadow: 0 1px 3px rgba(40, 20, 10, 0.35);
+}
+:root .modal > header > .hub-tabs .hub-switch button:hover {
+  background: #fff;
+  border-color: #f3d58a;
+}
+:root .modal > header > .hub-tabs .hub-switch button.on,
+:root .modal > header > .hub-tabs .hub-switch button.on:hover,
+:root .modal > header > .hub-tabs .hub-switch button.on:focus {
+  color: #fff6df !important;
+  background: #143e47 !important;
+  border: 2px solid #f3d58a;
+  box-shadow: 0 0 0 2px rgba(20, 62, 71, 0.5);
+}
+:root .hub-tabs .hub-switch svg,
+:root .hub-tabs .hub-switch img {
+  width: 22px;
+  height: 22px;
+}
+:root .hub-tabs button:focus-visible {
+  outline: 3px solid #f3d58a;
+  outline-offset: 2px;
+}
+:root .hub-switch .hub-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #b3261e;
+  border: 2px solid #fff3d6;
+}
+/* the hub's own tabs already offer rankings, charts and the chronicle */
+:root .modal.stats > header.has-hub ~ .stats-tabs {
+  display: none;
+}
+
+/* ---- leafing through settlements and forces from the side panel */
+.panel-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  position: absolute;
+  z-index: 7;
+  right: 52px;
+  top: 4px;
+  pointer-events: auto;
+  color: var(--ink, #3b2716);
+  background: #fffaf0;
+  border: 2px solid var(--im-gold, #c9a24a);
+  border-radius: 20px;
+  box-shadow: 0 1px 4px rgba(40, 20, 10, 0.3);
+}
+.panel-step span {
+  min-width: 34px;
+  text-align: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+:root .panel-step button {
+  width: 34px;
+  height: 30px;
+  min-height: 0;
+  padding: 0 0 4px;
+  color: inherit;
+  font: 700 22px/1 var(--font-ui, sans-serif);
+  background: none;
+  border: 0;
+  border-radius: 18px;
+  box-shadow: none;
+}
+:root .panel-step button:hover {
+  background: rgba(20, 62, 71, 0.12);
+}
+:root .panel-step button:focus-visible {
+  outline: 3px solid #143e47;
+}
+@media (pointer: coarse) {
+  :root .panel-step button {
+    width: 44px;
+    height: 44px;
+  }
+  :root .modal > header > .hub-tabs .hub-switch button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* ---- the dock: the four areas in a row on a tablet held sideways */
+.tn-dock {
+  display: none;
+}
+@media (pointer: coarse) and (min-width: 900px) and (min-height: 600px) and (orientation: landscape) {
+  .touch-nav .tn-realm,
+  .touch-nav .tn-realm-menu {
+    display: none;
+  }
+  .tn-dock {
+    position: fixed;
+    z-index: 9;
+    left: env(safe-area-inset-left, 0px);
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    width: 248px;
+    padding: 0 6px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px;
+  }
+  .touch-nav .tn-dock button {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    height: 66px;
+    min-width: 0;
+    padding: 2px 0;
+    font: 600 11px/1 var(--font-body, serif);
+    letter-spacing: 0;
+    color: #f3e9d2;
+    background: #143e47;
+    border: 2px solid #c9a24a;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    touch-action: manipulation;
+  }
+  .touch-nav .tn-dock button.on {
+    color: #143e47;
+    background: #f3d58a;
+  }
+  .touch-nav .tn-dock button svg.icon,
+  .touch-nav .tn-dock button img {
+    width: 28px;
+    height: 28px;
+    padding: 3px;
+    background: #fffaf0;
+    border-radius: 50%;
+    color: #3b2716;
+  }
+  .touch-nav .tn-dock .war-pill {
+    position: absolute;
+    top: -9px;
+    right: -3px;
+    margin: 0;
+    max-width: 64px;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+}
+
+/* ---- a laptop or a small window with a mouse keeps the areas in view on the left */
+@media (min-width: 901px) and (max-width: 1320px) and (hover: hover) and (pointer: fine) {
+  .game .left-rail {
+    display: flex !important;
+  }
+  .touch-nav .tn-realm,
+  .touch-nav .tn-realm-menu {
+    display: none;
+  }
+  .game .minimap-dock {
+    left: calc(14px + env(safe-area-inset-left, 0px)) !important;
+  }
+}
+
+/* ---- phones: the four numbers fit beside the ledger button */
+@media (max-width: 430px) {
+  :root .game .topbar {
+    gap: 5px;
+    padding-left: 8px;
+    padding-right: 62px !important;
+  }
+  :root .topbar .stat > span[tabindex],
+  :root .topbar .stat-btn {
+    padding-left: 3px;
+    padding-right: 6px;
+    gap: 2px;
+  }
+  /* the income shows in each number's own pop-up; the store is what matters at a glance */
+  :root .topbar .stat[data-k] small.muted,
+  :root .topbar .stat-btn[data-k='culture'] small.muted {
+    display: none;
+  }
+}
+
+@media (min-width: 701px) {
+  /* the arrows sit beside the title: a long name wraps before them */
+  .side.has-step .panel-head h2 {
+    padding-right: 108px;
+  }
+}
+@media (min-width: 701px) and (pointer: coarse) {
+  .side.has-step .panel-head h2 {
+    padding-right: 128px;
+  }
+}
+@media (max-width: 700px) {
+  /* on a phone the sheet's bar has room for them, left of the handle */
+  .side-bar .panel-step {
+    position: static;
+    order: -1;
+    margin: 2px 0 2px 6px;
+  }
+}
+@media (max-width: 700px) {
+  /* areas on one line, their tabs on the next: more tabs in reach of the thumb */
+  :root .modal > header > .hub-tabs {
+    flex-wrap: wrap;
+    row-gap: 2px;
+  }
+  /* the close button keeps its corner however long the heading is */
+  :root .modal > header.has-hub {
+    position: relative;
+  }
+  :root .modal > header.has-hub > .x {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    margin: 0;
+  }
+  :root .modal > header.has-hub > h2 {
+    padding-right: 56px;
+  }
+  :root .modal > header > .hub-tabs .hub-row {
+    flex: 0 1 100%;
+    max-width: 100%;
+  }
+  :root .hub-tabs .hub-switch {
+    flex: 1 0 100%;
+    gap: 10px;
+  }
+  :root .modal > header > .hub-tabs .hub-row button {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+}
+@media (pointer: coarse) and (min-width: 700px) and (orientation: landscape) and (min-height: 600px) {
+  /* the ruler's crest hangs from the top bar: the list starts under it */
+  .game .realm-list {
+    top: 90px;
+  }
+}

@@ -70,6 +70,41 @@ await page.tap('.tn-item:has-text("Military")');
 await page.waitForSelector('.modal.empire > header .hub-tabs button.on:has-text("Land")');
 await page.tap('.modal.empire > header .hub-tabs button:has-text("Sea")');
 await page.waitForSelector('.modal.empire > header .hub-tabs button.on:has-text("Sea")');
+// from one area straight to another, without closing the screen
+await page.tap('.hub-switch button[aria-label="Diplomacy"]');
+await page.waitForSelector('.modal.peoples > header .hub-tabs button.on:has-text("Peoples")');
+await page.tap('.hub-switch button[aria-label="Military"]');
+await page.waitForSelector('.modal.empire > header .hub-tabs button.on:has-text("Land")');
+await page.tap('.modal.empire > header .hub-tabs button:has-text("Sea")');
+await page.waitForSelector('.modal.empire > header .hub-tabs button.on:has-text("Sea")');
+console.log('phone: areas switch from inside a screen');
+// the last tabs of the longest row: only the row scrolls, the screen stays put and closable
+await page.tap('.hub-switch button[aria-label="Nation"]');
+for (const tab of ['Culture', 'Dynasties']) {
+  await page.locator(`.hub-row button:has-text("${tab}")`).tap();
+  await page.waitForSelector(`.hub-row button.on:has-text("${tab}")`);
+  const fit = await page.evaluate(() => {
+    const d = (globalThis as unknown as { document: any; innerWidth: number }).document;
+    const m = d.querySelector('.modal');
+    const box = (q: string) => d.querySelector(q).getBoundingClientRect();
+    const x = box('.modal > header > .x');
+    const on = box('.hub-row button.on');
+    return {
+      slid: m.scrollLeft,
+      wide: m.scrollWidth - m.clientWidth,
+      right: Math.max(x.right, on.right),
+      left: on.left,
+      above: x.top < box('.hub-switch').top,
+      screen: (globalThis as unknown as { innerWidth: number }).innerWidth,
+    };
+  });
+  if (fit.slid || fit.wide > 1 || fit.right > fit.screen || fit.left < 0 || !fit.above)
+    throw new Error(`phone: ${tab} runs off the screen ${JSON.stringify(fit)}`);
+}
+await page.tap('.hub-switch button[aria-label="Military"]');
+await page.tap('.modal.empire > header .hub-tabs button:has-text("Sea")');
+await page.waitForSelector('.modal.empire > header .hub-tabs button.on:has-text("Sea")');
+console.log('phone: every tab opens without sliding the screen');
 await page.screenshot({ path: `${out}/m7-military.png` });
 await page.tap('.modal.empire .x');
 // a double tap on End turn ends one turn only

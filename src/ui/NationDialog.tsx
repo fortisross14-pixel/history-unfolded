@@ -20,7 +20,7 @@ import { VICTORIES, victoryOn } from '../engine/victory.ts';
 import { activeCrisis, crisisRisks } from '../engine/crises.ts';
 import { POLICY_COOLDOWN, POLICY_LIST, type Policy, type PolicySide } from '../data/policies.ts';
 import { openPolicies, policyProblem, positionOf, setPolicy } from '../engine/policies.ts';
-import { Art, GoodIcon, Ico, InfoButton } from './bits.tsx';
+import { Art, Emblem, GoodIcon, Ico, InfoButton } from './bits.tsx';
 import { TRAITS } from '../data/rulers.ts';
 import './declutter-ruler.css';
 import './declutter-nation.css';
@@ -384,7 +384,7 @@ export function NationDialog({
               <b>{civ.ruler.name}</b>
               <span className="chips">
                 <span title={`Major: ${TRAITS[civ.ruler.major].name}`}>
-                  {TRAITS[civ.ruler.major].name}
+                  <Emblem k={`trait/${civ.ruler.major}`} size={24} /> {TRAITS[civ.ruler.major].name}
                 </span>
                 <EffChips effs={modEffs(TRAITS[civ.ruler.major].major)} />
                 <small className="muted" title={`Minor: ${TRAITS[civ.ruler.minor].name}`}>
@@ -416,7 +416,7 @@ export function NationDialog({
               {faith && tenetDue(game, civ.id) ? ' · choose a tenet' : ''}
             </button>
             <button className="link" onClick={onWonders} title="World wonders held">
-              <Ico name="laurel" fallback="♜" /> {wondersOf(game, civ.id).length} wonders
+              <Ico name="wonder" fallback="♜" /> {wondersOf(game, civ.id).length} wonders
             </button>
           </div>
         )}
@@ -515,6 +515,7 @@ export function NationDialog({
                             title={why ?? (side ? side.effects : 'No effect')}
                             onClick={() => pos !== v && setPick({ kind: 'policy', p, v })}
                           >
+                            {v !== 0 && <Emblem k={`policy/${p.id}-${v < 0 ? 'left' : 'right'}`} />}
                             <span>{sideName(p, v)}</span>
                             {side && <EffChips effs={sideEffs(side)} max={3} />}
                           </button>
@@ -651,7 +652,8 @@ function PathCard({
       onClick={onOpen}
     >
       <b>
-        {locked && <Ico name="lock" fallback="🔒" size={14} />} {p.name}
+        {locked && <Ico name="lock" fallback="🔒" size={14} />} <Emblem k={`path/${p.id}`} />{' '}
+        {p.name}
         {p.needs ? <span className="path-alt"> alt</span> : null}
       </b>
       <EffChips effs={effs} max={4} />

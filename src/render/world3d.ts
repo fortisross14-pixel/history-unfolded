@@ -44,14 +44,16 @@ import {
   cyl,
   flag,
   generic,
-  house,
   rng,
   rock,
   scaffold,
-  tree,
   type Builder,
   WONDER_BUILDERS,
+  dwelling,
+  street,
+  yard,
 } from './city3d.ts';
+import { quadruped, rod, tube } from './kit.ts';
 import { wondersIn } from '../engine/wonders.ts';
 import { industryStatus } from '../engine/economy.ts';
 import { fx, Motion, reducedMotion } from './fx.ts';
@@ -115,6 +117,89 @@ class Landscape {
       this.tri(foot[k], line[k], foot[j], rock, stone, rock);
       this.tri(line[k], line[j], foot[j], stone, stone, rock);
       this.tri(line[k], summit, line[j], sand ? stone : snow);
+    }
+  }
+  // A worn hill: broad shoulders, a grassy crown off centre and a scuffed sunny flank.
+  mound(px: number, pz: number, radius: number, h: number, r: () => number, shade: THREE.Color) {
+    const foot = shade.clone().multiplyScalar(0.8),
+      flank = shade.clone().multiplyScalar(0.98),
+      crown = shade.clone().lerp(new THREE.Color('#f0e6a6'), 0.32),
+      scuff = shade.clone().lerp(new THREE.Color('#b98c55'), 0.45);
+    const top: Point = [px + radius * (r() - 0.5) * 0.4, h, pz - radius * r() * 0.2];
+    const rings = [1, 0.74, 0.4].map((d, i) =>
+      Array.from({ length: 9 }, (_, k): Point => {
+        const a = (k / 9) * Math.PI * 2 + i * 0.2,
+          wob = d * radius * (0.88 + r() * 0.22);
+        return [
+          px + Math.cos(a) * wob + (top[0] - px) * (1 - d),
+          i === 0 ? -0.01 : h * (i === 1 ? 0.5 : 0.88) * (0.92 + r() * 0.14),
+          pz + Math.sin(a) * wob * 0.78 + (top[2] - pz) * (1 - d),
+        ];
+      }),
+    );
+    const colour = [foot, flank, crown];
+    for (let i = 0; i < 2; i++)
+      for (let k = 0; k < 9; k++) {
+        const n = (k + 1) % 9,
+          lit = i === 0 && r() < 0.24 ? scuff : colour[i + 1];
+        this.tri(rings[i][k], rings[i + 1][k], rings[i][n], colour[i], lit, colour[i]);
+        this.tri(rings[i][n], rings[i + 1][k], rings[i + 1][n], colour[i], lit, lit);
+      }
+    for (let k = 0; k < 9; k++) this.tri(rings[2][k], top, rings[2][(k + 1) % 9], crown);
+  }
+  // Still water with a muddy lip, uneven like a real pool.
+  pool(px: number, pz: number, radius: number, r: () => number) {
+    const deep = new THREE.Color('#3f8791'),
+      lip = new THREE.Color('#8fb99a'),
+      mud = new THREE.Color('#7f7a45');
+    const n = 9,
+      at = Array.from({ length: n }, (_, k) => {
+        const a = (k / n) * Math.PI * 2,
+          d = radius * (0.72 + r() * 0.42);
+        return [Math.cos(a) * d * 1.25, Math.sin(a) * d * 0.72];
+      });
+    for (let k = 0; k < n; k++) {
+      const [ax, az] = at[k],
+        [bx, bz] = at[(k + 1) % n];
+      this.tri(
+        [px + ax * 1.18, 0.006, pz + az * 1.22],
+        [px, 0.006, pz],
+        [px + bx * 1.18, 0.006, pz + bz * 1.22],
+        mud,
+      );
+      this.tri(
+        [px + ax, 0.012, pz + az],
+        [px, 0.012, pz],
+        [px + bx, 0.012, pz + bz],
+        lip,
+        deep,
+        lip,
+      );
+    }
+  }
+  // A tuft of reeds or grass: blades fanned from one root.
+  tuft(
+    px: number,
+    pz: number,
+    h: number,
+    n: number,
+    c: THREE.Color,
+    tip: THREE.Color,
+    r: () => number,
+  ) {
+    for (let k = 0; k < n; k++) {
+      const a = r() * Math.PI * 2,
+        lean = h * (0.12 + r() * 0.3);
+      const x = px + Math.cos(a) * 0.03,
+        z = pz + Math.sin(a) * 0.03;
+      this.tri(
+        [x - 0.013, 0, z],
+        [x + Math.cos(a) * lean, h * (0.7 + r() * 0.4), z + Math.sin(a) * lean],
+        [x + 0.013, 0, z],
+        c,
+        tip,
+        c,
+      );
     }
   }
   // Tiered firs and broad, irregular crowns. Baked dark roots keep contact at atlas scale.
@@ -231,86 +316,61 @@ function depositMark(
     cyl(g, 0.21, 0.22, 0.012, '#4a3f30', 0, 0, 0, 12);
     cyl(g, 0.195, 0.195, 0.02, pad, 0, 0, 0, 12);
   }
-  const quad = (x: number, z: number, coat: string, len = 0.13, ht = 0.06, a = 0) => {
-    const q = new THREE.Group();
-    q.position.set(x, 0, z);
-    q.rotation.y = a;
-    g.add(q);
-    for (const [lx, lz] of [
-      [len * 0.35, -ht * 0.4],
-      [len * 0.35, ht * 0.4],
-      [-len * 0.35, -ht * 0.4],
-      [-len * 0.35, ht * 0.4],
-    ])
-      cyl(q, 0.01, 0.01, 0.05, '#3a3530', lx, 0, lz, 4);
-    box(q, len, ht, ht, coat, 0, 0.045, 0);
-    box(q, ht * 0.8, ht * 0.8, ht * 0.7, coat, len * 0.55, 0.06, 0);
-    return q;
-  };
   const ore = (vein: string, base = '#8f877a') => {
     rock(g, -0.06, 0.02, 0.13, base);
     rock(g, 0.1, -0.06, 0.09, base);
+    rock(g, 0.05, 0.11, 0.06, base);
     for (let k = 0; k < 4; k++)
       ball(g, 0.035, vein, -0.08 + r() * 0.18, 0.08 + r() * 0.06, -0.07 + r() * 0.14);
   };
   switch (kind) {
     case 'wheat':
     case 'rice':
+      // sheaves of standing grain
       for (let a = -1; a <= 1; a++)
-        for (let b = -1; b <= 1; b++)
-          cone(g, 0.035, 0.2, kind === 'rice' ? '#b7c46a' : '#e0bd52', a * 0.1, 0, b * 0.1, 4);
+        for (let b = -1; b <= 1; b++) {
+          const px = a * 0.105 + (r() - 0.5) * 0.03,
+            pz = b * 0.105 + (r() - 0.5) * 0.03;
+          const stalk = kind === 'rice' ? '#93ab4c' : '#c79c3d',
+            ear = kind === 'rice' ? '#d9d08a' : '#f0cf66';
+          tube(
+            g,
+            stalk,
+            [
+              [px, 0, pz, 0.022],
+              [px, 0.06, pz, 0.013],
+              [px, 0.12, pz, 0.03],
+            ],
+            5,
+          );
+          cone(g, 0.042, 0.075, ear, px, 0.115, pz, 5);
+        }
       break;
     case 'cattle':
-      quad(-0.05, 0.05, '#6e4a30', 0.15, 0.07, 0.3);
-      quad(0.08, -0.08, '#efe6d6', 0.15, 0.07, -0.4);
+      quadruped(g, 'cattle', -0.05, 0.07, 0.25, 0.85, '#7a4e32');
+      quadruped(g, 'cattle', 0.06, -0.09, -0.35, 0.85, '#efe6d6');
       break;
     case 'pigs':
-      quad(-0.04, 0.05, '#e3a39a', 0.12, 0.06, 0.5);
-      quad(0.08, -0.07, '#d6928a', 0.12, 0.06, -0.3);
+      quadruped(g, 'pig', -0.05, 0.07, 0.4, 0.95);
+      quadruped(g, 'pig', 0.06, -0.07, -0.3, 0.95, '#c98a80');
       break;
     case 'sheep':
-      for (const [x, z] of [
-        [-0.07, 0.05],
-        [0.07, -0.06],
-        [0.08, 0.09],
-      ]) {
-        ball(g, 0.065, '#f3eee2', x, 0.09, z);
-        box(g, 0.04, 0.04, 0.04, '#3a3530', x + 0.07, 0.08, z);
-        cyl(g, 0.008, 0.008, 0.05, '#3a3530', x, 0, z, 4);
-      }
+      quadruped(g, 'sheep', -0.07, 0.08, 0.3, 1.05);
+      quadruped(g, 'sheep', 0.08, 0.02, -0.5, 1.05);
+      quadruped(g, 'sheep', -0.03, -0.11, 0.1, 1.05);
       break;
-    case 'game': {
-      const d = quad(0, 0, '#9a6a40', 0.14, 0.06, 0.2);
-      for (const s of [-1, 1]) {
-        const a = cyl(d, 0.006, 0.004, 0.08, '#e8dcc0', 0.08, 0.09, s * 0.02, 3);
-        a.rotation.x = s * 0.4;
-      }
+    case 'game':
+      quadruped(g, 'deer', 0, 0.02, -0.2, 1.25);
       break;
-    }
-    case 'horses': {
-      for (const [x, z, a] of [
-        [-0.05, 0.05, 0.3],
-        [0.08, -0.07, -0.5],
-      ]) {
-        const h = quad(x, z, '#7b4b2a', 0.16, 0.06, a);
-        const neck = box(h, 0.04, 0.08, 0.035, '#7b4b2a', 0.08, 0.07, 0);
-        neck.rotation.z = -0.5;
-        box(h, 0.06, 0.03, 0.03, '#7b4b2a', 0.12, 0.13, 0);
-        box(h, 0.012, 0.05, 0.01, '#2a2420', -0.09, 0.06, 0);
-      }
+    case 'horses':
+      quadruped(g, 'horse', -0.05, 0.07, 0.25, 0.92);
+      quadruped(g, 'horse', 0.04, -0.09, -0.4, 0.92, '#5b3c26');
       break;
-    }
-    case 'ivory': {
-      const e = quad(0, 0, '#9a958e', 0.2, 0.11, 0.2);
-      for (const s of [-1, 1]) {
-        const t = cone(e, 0.012, 0.09, '#f6f0e0', 0.16, 0.03, s * 0.03, 4);
-        t.rotation.z = -1.1;
-      }
+    case 'ivory':
+      quadruped(g, 'elephant', -0.03, 0, -0.25, 1.2);
       break;
-    }
     case 'furs':
-      quad(0, 0, '#c8682e', 0.13, 0.05, 0.4);
-      box(g, 0.16, 0.02, 0.12, '#6d4a2e', -0.04, 0, 0.1);
+      quadruped(g, 'fox', 0, 0, -0.35, 1.6);
       break;
     case 'stone':
       box(g, 0.16, 0.1, 0.12, '#c9c0ad', -0.04, 0, 0.02);
@@ -363,28 +423,47 @@ function depositMark(
       }
       break;
     case 'fish':
+      // two fish leaping clear of a ring of foam
       for (const [x, z, a] of [
-        [-0.05, 0.04, 0.4],
-        [0.09, -0.06, -0.6],
+        [-0.06, 0.05, 0.3],
+        [0.07, -0.05, -0.4],
       ]) {
         const f = new THREE.Group();
-        f.position.set(x, 0.12, z);
-        f.rotation.set(0, a, 0.5);
+        f.position.set(x, 0.1, z);
+        f.rotation.y = a;
         g.add(f);
-        const body = ball(f, 0.05, '#c7d4d8', 0, 0, 0);
-        body.scale.set(1.6, 0.8, 0.5);
-        const tail = cone(f, 0.035, 0.05, '#9fb4ba', -0.09, -0.025, 0, 3);
-        tail.rotation.z = Math.PI / 2;
+        tube(f, '#a9c3cc', [
+          [-0.075, -0.03, 0, 0.008, 0.016],
+          [-0.02, 0.03, 0, 0.022, 0.034],
+          [0.045, 0.035, 0, 0.02, 0.028],
+          [0.09, 0.0, 0, 0.005],
+        ]);
+        for (const s of [-1, 1])
+          rod(f, '#6f929f', [-0.07, -0.03, 0], [-0.115, -0.05 + s * 0.035, 0], 0.012, 0.005);
+        rod(f, '#6f929f', [0.01, 0.06, 0], [-0.02, 0.09, 0], 0.012, 0.004);
       }
       cyl(g, 0.14, 0.14, 0.008, '#e8f1f2', 0, 0.06, 0, 12);
       break;
-    case 'whales': {
-      const back = ball(g, 0.12, '#4a5a66', 0, 0.06, 0);
-      back.scale.set(1.8, 0.6, 0.8);
-      const tail = box(g, 0.05, 0.02, 0.14, '#4a5a66', -0.22, 0.12, 0);
-      tail.rotation.z = 0.4;
+    case 'whales':
+      // a back breaking the water, the flukes behind and a spout
+      tube(g, '#465865', [
+        [-0.26, 0.03, 0, 0.02],
+        [-0.12, 0.07, 0, 0.07, 0.05],
+        [0.06, 0.09, 0, 0.1, 0.075],
+        [0.22, 0.05, 0, 0.06, 0.05],
+      ]);
+      for (const s of [-1, 1])
+        rod(g, '#465865', [-0.27, 0.08, 0], [-0.33, 0.15, s * 0.09], 0.02, 0.006);
+      for (const s of [-1, 0, 1])
+        rod(
+          g,
+          '#eef6f4',
+          [0.1, 0.16, 0],
+          [0.09 + s * 0.05, 0.29 - Math.abs(s) * 0.03, s * 0.03],
+          0.009,
+          0.016,
+        );
       break;
-    }
     case 'pearls': {
       const shell = cyl(g, 0.1, 0.12, 0.03, '#d9cbb8', 0, 0.06, 0, 8);
       shell.rotation.z = 0.15;
@@ -435,17 +514,6 @@ function spotsFor(seed: number): [number, number, number, number][] {
   ring(10, 0.74, 0.24);
   return out;
 }
-
-/** a cottage or two on a yard: the homes of a place's people */
-const home: Builder = (g, r) => {
-  house(g, (r() - 0.5) * 0.2, (r() - 0.5) * 0.2, 0.42, 0.34, 0.26 + r() * 0.1, {
-    roof: r() < 0.6 ? C.roof : C.roof2,
-    wall: r() < 0.5 ? C.wall : C.wall2,
-  });
-  if (r() < 0.6) house(g, 0.3, 0.25, 0.26, 0.22, 0.2, { roof: C.roof2, rot: Math.PI / 2 });
-  if (r() < 0.5) tree(g, -0.32, 0.3, 0.9, 'leaf', r);
-  return C.grass;
-};
 
 interface Camera {
   x: number;
@@ -747,17 +815,11 @@ export class World3DRenderer {
               true,
             );
         } else if (m.relief[i] === 'hills') {
-          for (let k = 0; k < 2; k++) {
-            const b = ball(
-              deck,
-              0.35 + r() * 0.1,
-              shade.clone().multiplyScalar(0.9).getStyle(),
-              k * 0.5 - 0.25,
-              0,
-              r() * 0.4 - 0.2,
-            );
-            b.scale.y = 0.48;
-          }
+          // under a camp the hill is worn to a rise, so it never pokes through the troops' base
+          const rise = this.occupied.has(i) ? 0.1 : 1;
+          land.mound(-0.24, -0.2, 0.52, (0.3 + r() * 0.12) * rise, r, shade);
+          land.mound(0.3, 0.14, 0.44, (0.2 + r() * 0.1) * rise, r, shade);
+          detail.mound(-0.22, 0.42, 0.32, (0.12 + r() * 0.07) * rise, r, shade);
         }
         const veg = m.vegetation[i];
         // a deposit's sign keeps its corner of the hex (+x, -z) clear of trees
@@ -782,22 +844,33 @@ export class World3DRenderer {
                 (k < 3 ? land : detail).grove(px, pz, h * 0.86, pine, r);
             }
           } else if (veg === 'marsh') {
-            for (let k = 0; k < 3; k++)
-              box(deck, 0.36, 0.02, 0.22, C.water, (r() - 0.5) * 0.8, 0, (r() - 0.5) * 0.8);
-            for (let k = 0; k < 10; k++)
-              cyl(
-                deck,
-                0.008,
-                0.008,
-                0.14 + r() * 0.08,
-                '#7c8a4a',
-                (r() - 0.5) * 1.1,
-                0,
-                (r() - 0.5) * 1.1,
-                3,
-              );
+            const stem = new THREE.Color('#6d7c3a'),
+              seed = new THREE.Color('#c3a45a');
+            land.pool(-0.3, -0.24, 0.27, r);
+            land.pool(0.32, 0.1, 0.24, r);
+            land.pool(-0.18, 0.44, 0.2, r);
+            for (let k = 0; k < 11; k++) {
+              const a = r() * Math.PI * 2,
+                d = 0.2 + r() * 0.55;
+              detail.tuft(Math.cos(a) * d, Math.sin(a) * d, 0.15 + r() * 0.1, 5, stem, seed, r);
+            }
           } else if (!isWater(t) && m.relief[i] === 'flat' && r() < 0.25)
             rock(deck, (r() - 0.5) * 0.9, (r() - 0.5) * 0.9, 0.05);
+          else if ((t === 'grassland' || t === 'plains') && m.relief[i] === 'flat') {
+            // open country: tufts of grass, so a bare field is not a blank tile
+            const blade = shade.clone().multiplyScalar(0.72),
+              sunlit = shade.clone().lerp(new THREE.Color('#f3e08a'), 0.4);
+            for (let k = 0; k < 3; k++)
+              detail.tuft(
+                r() * 1.1 - 0.55,
+                r() * 1.0 - 0.5,
+                0.075 + r() * 0.04,
+                4,
+                blade,
+                sunlit,
+                r,
+              );
+          }
         }
         if (mark) depositMark(deck, m.deposit[i]!.kind, isWater(t), built, r);
         // a river leaves through the edge it shares with the hex downstream
@@ -900,7 +973,9 @@ export class World3DRenderer {
         if (known[i]) k++;
         if (
           this.occupied.has(i) &&
-          (s.map.vegetation[i] === 'forest' || s.map.vegetation[i] === 'jungle')
+          (s.map.relief[i] === 'hills' ||
+            s.map.vegetation[i] === 'forest' ||
+            s.map.vegetation[i] === 'jungle')
         )
           b = (b * 31 + i + 1) | 0;
         if (s.roads[i]) r += s.roads[i] * (i % 97);
@@ -963,7 +1038,10 @@ export class World3DRenderer {
       // what stands here: the built buildings, then those being built, then (in the centre)
       // homes for its people
       const things: Builder[] = [];
-      if (centre) things.push(civicHall(cityStyle(s, c)));
+      const style = cityStyle(s, c);
+      const blocks = street(style),
+        home = yard(style);
+      if (centre) things.push(civicHall(style));
       // world wonders stand by the centre, larger than any building
       const landmarks = new Set<Builder>();
       if (centre) {
@@ -980,7 +1058,8 @@ export class World3DRenderer {
       }
       for (const st of d.slots) {
         if (!st.type || st.type === 'town-hall') continue;
-        if (st.built) things.push(builderFor(st.type) ?? generic(SLOT_TYPES[st.type]?.group));
+        if (st.built && st.type === 'houses') things.push(blocks);
+        else if (st.built) things.push(builderFor(st.type) ?? generic(SLOT_TYPES[st.type]?.group));
       }
       for (const st of d.slots) if (st.type && !st.built) things.push(scaffold);
       if (centre) {
@@ -1046,7 +1125,17 @@ export class World3DRenderer {
       root.add(grp);
       for (let k = 0; k < 6; k++) {
         const a = (k / 6) * Math.PI * 2 + r() * 0.4;
-        house(grp, Math.cos(a) * 0.45, Math.sin(a) * 0.45, 0.2, 0.15, 0.13, { rot: a });
+        dwelling(
+          grp,
+          Math.cos(a) * 0.45,
+          Math.sin(a) * 0.45,
+          0.2,
+          0.15,
+          0.13,
+          a,
+          cityStyle(s, c),
+          r,
+        );
       }
       flag(grp, 0, 0, 0, civ.color, 0.55);
     }

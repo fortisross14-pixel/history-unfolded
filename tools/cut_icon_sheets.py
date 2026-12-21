@@ -120,7 +120,8 @@ def cut(sheet):
     border = np.concatenate([rgb[0], rgb[-1], rgb[:, 0], rgb[:, -1]])
     ref = np.median(border, axis=0)
     fg = (np.sqrt(((rgb - ref) ** 2).sum(axis=2)) > 60).astype(np.float32)
-    boxes = cell_boxes(fg, cols, rows)
+    # an even grid is cut close to its lines, so a loose part (a falling coin) stays with its picture
+    boxes = cell_boxes(fg, cols, rows, 0.1 if "lift" in sheet else 0.35)
     out, problems = {}, []
     for key, (x0, y0, x1, y1) in zip(sheet["cells"], boxes):
         if key is None:  # a cell left empty on purpose

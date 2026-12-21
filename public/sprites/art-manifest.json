@@ -232,7 +232,7 @@
  "building/palisade": {
   "path": "art/building/palisade.webp",
   "w": 128,
-  "h": 89
+  "h": 92
  },
  "building/paper-mill": {
   "path": "art/building/paper-mill.webp",
@@ -421,12 +421,12 @@
  },
  "crest/belisar": {
   "path": "art/crest/belisar.webp",
-  "w": 111,
+  "w": 112,
   "h": 128
  },
  "crest/brisca": {
   "path": "art/crest/brisca.webp",
-  "w": 111,
+  "w": 112,
   "h": 128
  },
  "crest/calloway": {
@@ -491,7 +491,7 @@
  },
  "crest/jaravet": {
   "path": "art/crest/jaravet.webp",
-  "w": 111,
+  "w": 112,
   "h": 128
  },
  "crest/kastor": {
@@ -501,7 +501,7 @@
  },
  "crest/kendral": {
   "path": "art/crest/kendral.webp",
-  "w": 111,
+  "w": 112,
   "h": 128
  },
  "crest/lothar": {
@@ -551,12 +551,12 @@
  },
  "crest/quill": {
   "path": "art/crest/quill.webp",
-  "w": 111,
+  "w": 112,
   "h": 128
  },
  "crest/rosmer": {
   "path": "art/crest/rosmer.webp",
-  "w": 111,
+  "w": 112,
   "h": 128
  },
  "crest/ruthen": {
@@ -2841,7 +2841,7 @@
  },
  "major/politics": {
   "path": "art/major/politics.webp",
-  "w": 120,
+  "w": 119,
   "h": 128
  },
  "major/religion": {
@@ -2851,7 +2851,7 @@
  },
  "major/seafaring": {
   "path": "art/major/seafaring.webp",
-  "w": 126,
+  "w": 125,
   "h": 128
  },
  "major/society": {
@@ -2863,6 +2863,46 @@
   "path": "art/major/war.webp",
   "w": 127,
   "h": 128
+ },
+ "path/age-of-conquest": {
+  "path": "art/path/age-of-conquest.webp",
+  "w": 96,
+  "h": 128
+ },
+ "path/bureaucracy": {
+  "path": "art/path/bureaucracy.webp",
+  "w": 128,
+  "h": 116
+ },
+ "path/colonial": {
+  "path": "art/path/colonial.webp",
+  "w": 128,
+  "h": 120
+ },
+ "path/commercial-renaissance": {
+  "path": "art/path/commercial-renaissance.webp",
+  "w": 128,
+  "h": 127
+ },
+ "path/companies": {
+  "path": "art/path/companies.webp",
+  "w": 128,
+  "h": 111
+ },
+ "path/monarchy": {
+  "path": "art/path/monarchy.webp",
+  "w": 128,
+  "h": 122
+ },
+ "path/reform": {
+  "path": "art/path/reform.webp",
+  "w": 128,
+  "h": 121
+ },
+ "path/republic": {
+  "path": "art/path/republic.webp",
+  "w": 128,
+  "h": 120
  },
  "personality/builder": {
   "path": "art/personality/builder.webp",
@@ -2893,6 +2933,56 @@
   "path": "art/personality/zealot.webp",
   "w": 109,
   "h": 128
+ },
+ "policy/feudal-balance-left": {
+  "path": "art/policy/feudal-balance-left.webp",
+  "w": 128,
+  "h": 115
+ },
+ "policy/feudal-balance-right": {
+  "path": "art/policy/feudal-balance-right.webp",
+  "w": 66,
+  "h": 128
+ },
+ "policy/labour-left": {
+  "path": "art/policy/labour-left.webp",
+  "w": 103,
+  "h": 128
+ },
+ "policy/labour-right": {
+  "path": "art/policy/labour-right.webp",
+  "w": 128,
+  "h": 116
+ },
+ "policy/revenue-left": {
+  "path": "art/policy/revenue-left.webp",
+  "w": 128,
+  "h": 127
+ },
+ "policy/revenue-right": {
+  "path": "art/policy/revenue-right.webp",
+  "w": 128,
+  "h": 111
+ },
+ "policy/trade-policy-left": {
+  "path": "art/policy/trade-policy-left.webp",
+  "w": 128,
+  "h": 97
+ },
+ "policy/trade-policy-right": {
+  "path": "art/policy/trade-policy-right.webp",
+  "w": 128,
+  "h": 97
+ },
+ "policy/way-of-life-left": {
+  "path": "art/policy/way-of-life-left.webp",
+  "w": 128,
+  "h": 106
+ },
+ "policy/way-of-life-right": {
+  "path": "art/policy/way-of-life-right.webp",
+  "w": 128,
+  "h": 113
  },
  "project/great-observatory-1": {
   "path": "art/project/great-observatory-1.webp",
@@ -3694,6 +3784,66 @@
   "w": 89,
   "h": 96
  },
+ "tenet/cathedral-light": {
+  "path": "art/tenet/cathedral-light.webp",
+  "w": 100,
+  "h": 128
+ },
+ "tenet/charity": {
+  "path": "art/tenet/charity.webp",
+  "w": 128,
+  "h": 108
+ },
+ "tenet/feasts": {
+  "path": "art/tenet/feasts.webp",
+  "w": 128,
+  "h": 117
+ },
+ "tenet/holy-warriors": {
+  "path": "art/tenet/holy-warriors.webp",
+  "w": 107,
+  "h": 128
+ },
+ "tenet/just-war": {
+  "path": "art/tenet/just-war.webp",
+  "w": 113,
+  "h": 128
+ },
+ "tenet/mission-orders": {
+  "path": "art/tenet/mission-orders.webp",
+  "w": 124,
+  "h": 128
+ },
+ "tenet/missionaries": {
+  "path": "art/tenet/missionaries.webp",
+  "w": 128,
+  "h": 111
+ },
+ "tenet/pilgrims": {
+  "path": "art/tenet/pilgrims.webp",
+  "w": 87,
+  "h": 128
+ },
+ "tenet/reformed": {
+  "path": "art/tenet/reformed.webp",
+  "w": 116,
+  "h": 128
+ },
+ "tenet/sacred-labour": {
+  "path": "art/tenet/sacred-labour.webp",
+  "w": 128,
+  "h": 115
+ },
+ "tenet/temple-schools": {
+  "path": "art/tenet/temple-schools.webp",
+  "w": 128,
+  "h": 121
+ },
+ "tenet/tithes": {
+  "path": "art/tenet/tithes.webp",
+  "w": 107,
+  "h": 128
+ },
  "terrain/dune-0": {
   "path": "art/terrain/dune-0.webp",
   "w": 80,
@@ -3823,6 +3973,71 @@
   "path": "art/terrain/waves-3.webp",
   "w": 80,
   "h": 45
+ },
+ "trait/admiral": {
+  "path": "art/trait/admiral.webp",
+  "w": 100,
+  "h": 128
+ },
+ "trait/builder": {
+  "path": "art/trait/builder.webp",
+  "w": 128,
+  "h": 128
+ },
+ "trait/defender": {
+  "path": "art/trait/defender.webp",
+  "w": 128,
+  "h": 113
+ },
+ "trait/drillmaster": {
+  "path": "art/trait/drillmaster.webp",
+  "w": 119,
+  "h": 128
+ },
+ "trait/farmer": {
+  "path": "art/trait/farmer.webp",
+  "w": 128,
+  "h": 123
+ },
+ "trait/merchant": {
+  "path": "art/trait/merchant.webp",
+  "w": 128,
+  "h": 125
+ },
+ "trait/pathfinder": {
+  "path": "art/trait/pathfinder.webp",
+  "w": 128,
+  "h": 127
+ },
+ "trait/patron": {
+  "path": "art/trait/patron.webp",
+  "w": 128,
+  "h": 110
+ },
+ "trait/sage": {
+  "path": "art/trait/sage.webp",
+  "w": 103,
+  "h": 128
+ },
+ "trait/scholar": {
+  "path": "art/trait/scholar.webp",
+  "w": 128,
+  "h": 94
+ },
+ "trait/swift": {
+  "path": "art/trait/swift.webp",
+  "w": 128,
+  "h": 126
+ },
+ "trait/visionary": {
+  "path": "art/trait/visionary.webp",
+  "w": 128,
+  "h": 128
+ },
+ "trait/warlord": {
+  "path": "art/trait/warlord.webp",
+  "w": 127,
+  "h": 128
  },
  "troop/archers": {
   "path": "art/troop/archers.webp",
@@ -4138,6 +4353,31 @@
   "path": "art/unit/workers.webp",
   "w": 191,
   "h": 192
+ },
+ "victory/conquest": {
+  "path": "art/victory/conquest.webp",
+  "w": 126,
+  "h": 128
+ },
+ "victory/cultural": {
+  "path": "art/victory/cultural.webp",
+  "w": 128,
+  "h": 121
+ },
+ "victory/diplomatic": {
+  "path": "art/victory/diplomatic.webp",
+  "w": 128,
+  "h": 116
+ },
+ "victory/economic": {
+  "path": "art/victory/economic.webp",
+  "w": 128,
+  "h": 122
+ },
+ "victory/scientific": {
+  "path": "art/victory/scientific.webp",
+  "w": 126,
+  "h": 128
  },
  "wonder/admiralty": {
   "path": "art/wonder/admiralty.webp",

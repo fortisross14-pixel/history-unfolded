@@ -47,6 +47,6 @@ A trial using unlit terrain and cached sight measured 15.7 / 36.7 ms and was rev
 
 **Measured.** Huge map, CPU slowdown 4x, old and new builds alternated on the same machine: p95 30.8 and 27.2 ms before, 35.4 and 26.5 ms after; mean 12.0 and 10.9 before, 11.4 and 10.7 after. The runs differ among themselves by more than the builds do. No real phone was measured.
 
-**Pictures.** Sheets 2, 3 and 4 of `art/R9-SHEETS.md` (136 pictures) are drawn, cut and in the game. Two pictures of sheet 2 come from its second drawing. The first cut was rejected: JPG specks shrank some pictures and pale paint turned clear, so `cut_icon_sheets.py` gained a cleaner lift for these sheets.
+**Pictures.** All four sheets of `art/R9-SHEETS.md` (184 pictures) are drawn, cut and in the game. Two pictures of sheet 2 come from its second drawing. The first cut was rejected: JPG specks shrank some pictures and pale paint turned clear, so `cut_icon_sheets.py` gained a cleaner lift for these sheets.
 
-**Provisional.** Sheet 1 (48 pictures: beliefs, policies, paths, traits, victories) is still to come. Two scenes wear clothes too modern for early ages: the wedding and the banker. The twelve reference plates were refreshed from the final build.
+**Provisional.** Two scenes wear clothes too modern for early ages: the wedding and the banker. The twelve reference plates were refreshed from the final build.

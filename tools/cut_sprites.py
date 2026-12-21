@@ -29,8 +29,8 @@ OUT = os.path.join(ROOT, "public", "sprites", "art")
 MANIFEST = os.path.join(ROOT, "public", "sprites", "art-manifest.json")
 
 
-def cuts(profile, n):
-    """n-1 cut positions at the emptiest point near each expected boundary."""
+def cuts(profile, n, reach=0.35):
+    """n-1 cut positions at the emptiest point within `reach` of a cell of each expected boundary."""
     if n <= 1:
         return []
     k = 9
@@ -38,19 +38,19 @@ def cuts(profile, n):
     span = len(prof) / n
     out = []
     for i in range(1, n):
-        lo, hi = int(span * (i - 0.35)), int(span * (i + 0.35))
+        lo, hi = int(span * (i - reach)), int(span * (i + reach))
         out.append(lo + int(np.argmin(prof[lo:hi])))
     return out
 
 
-def cell_boxes(fg, cols, rows):
+def cell_boxes(fg, cols, rows, reach=0.35):
     """Cell rectangles in reading order, with cut lines placed in the gutters."""
-    xs = [0] + cuts(fg.sum(axis=0), cols) + [fg.shape[1]]
+    xs = [0] + cuts(fg.sum(axis=0), cols, reach) + [fg.shape[1]]
     boxes = []
     ys_per_col = []
     for c in range(cols):
         sub = fg[:, xs[c]:xs[c + 1]]
-        ys_per_col.append([0] + cuts(sub.sum(axis=1), rows) + [fg.shape[0]])
+        ys_per_col.append([0] + cuts(sub.sum(axis=1), rows, reach) + [fg.shape[0]])
     for r in range(rows):
         for c in range(cols):
             ys = ys_per_col[c]

@@ -27,6 +27,8 @@ import {
   cityAt,
   declareWar,
   endTurn,
+  keepPlaying,
+  turnLimitOf,
   formation,
   formationsAt,
   formationStrength,
@@ -908,12 +910,12 @@ export function Game({
             <button
               className="wide"
               onClick={() => {
-                game.settings.turnLimit = (game.settings.turnLimit ?? 400) + 100;
-                delete game.ended;
+                keepPlaying(game);
+                saveGame(game);
                 bump();
               }}
             >
-              Keep playing (100 more turns)
+              Keep playing (the result stands)
             </button>
           )}
           {onRematch && (
@@ -967,7 +969,9 @@ export function Game({
           <b key={game.turn} className="turn-roll">
             {game.turn}
           </b>
-          <small className="muted">/{game.settings.turnLimit ?? 400}</small>
+          <small className="muted">
+            {game.sandbox ? ' · free play' : `/${turnLimitOf(game)}`}
+          </small>
         </span>
         <WhyPop
           className="stat"

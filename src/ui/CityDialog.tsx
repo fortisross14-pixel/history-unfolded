@@ -34,6 +34,7 @@ import {
   type Totals,
 } from '../engine/economy.ts';
 import { WONDER_SHARE } from '../engine/wonders.ts';
+import { buildCost } from '../engine/economy.ts';
 import {
   applyBlueprint,
   bestDistrictHex,
@@ -739,7 +740,7 @@ export function CityDialog({ game, c, startHex, startTab, report, onClose }: Pro
                         </b>
                         <span className="muted small">
                           {sel.t
-                            ? `${sel.t.name}${sel.st.built ? '' : ` · ${Math.round(Math.min(1, sel.st.progress / Math.max(1, sel.t.build.prod)) * 100)}%`}`
+                            ? `${sel.t.name}${sel.st.built ? '' : ` · ${Math.round(Math.min(1, sel.st.progress / Math.max(1, buildCost(game, sel.t.id))) * 100)}%`}`
                             : 'Empty'}
                         </span>
                         {sel.rep?.works && (
@@ -1134,7 +1135,7 @@ function BuildTip({
         {t.labour > 0 && p.why && <small className="muted">{p.why}</small>}
         <span className="chips muted dc-cost">
           <Chip icon="end-turn" n={turns ?? '—'} title="Turns to build with the builders now" />
-          <Chip icon="production" n={t.build.prod} title="Cost: production" />
+          <Chip icon="production" n={buildCost(game, t.id)} title="Cost: production" />
           {Object.entries(t.build.goods ?? {}).map(([g, n]) => (
             <Chip key={g} good={g} n={n} title={`Cost: ${GOODS[g]?.name ?? g}`} />
           ))}

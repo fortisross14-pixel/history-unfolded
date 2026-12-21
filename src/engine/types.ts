@@ -27,6 +27,8 @@ export interface GameSettings {
   playerName: string;
   /** the game ends on this turn with a score victory */
   turnLimit?: number;
+  /** how fast the game moves through the ages (speed.ts); absent in older saves = epic */
+  speed?: 'quick' | 'standard' | 'epic';
   /** peaceful victories turned off for this game (conquest and score are always on) */
   noVictory?: ('cultural' | 'economic' | 'diplomatic' | 'scientific')[];
   /** opponent strength and forgiveness; absent in older saves = normal */
@@ -190,6 +192,11 @@ export interface Civ {
   supply?: 'industry' | 'homes' | 'army';
   /** what governed settlements and automated units work toward (ai.ts playerAutomation) */
   priority?: 'balanced' | 'growth' | 'trade' | 'expand' | 'war';
+  /** the victory route a rival has committed to, and since when (ambition.ts) */
+  ambition?: {
+    kind: 'conquest' | 'cultural' | 'economic' | 'diplomatic' | 'scientific';
+    since: number;
+  };
   /** the hidden people of raider bands (raiders.ts) */
   raiders?: boolean;
   /** the faith most of its people keep, if any (faith.ts) */
@@ -485,8 +492,16 @@ export interface GameState {
     winner: number;
     reason: 'conquest' | 'score' | 'defeat' | 'cultural' | 'economic' | 'diplomatic' | 'scientific';
   };
-  /** a people holding a victory's goal, and since when (victories that must be held) */
+  /** the decided game the player chose to play on from: its result stands, no victory is checked */
+  sandbox?: {
+    winner: number;
+    reason: 'conquest' | 'score' | 'defeat' | 'cultural' | 'economic' | 'diplomatic' | 'scientific';
+    turn: number;
+  };
+  /** the people nearest to winning each held victory, and since when (shown, read by coalitions) */
   holding?: Record<string, { civId: number; since: number }>;
+  /** every people meeting a held victory's goal, each with its own count: kind -> civ id -> since */
+  holds?: Record<string, Record<number, number>>;
   /** the age the player just entered: shows the "Entering the age" card until closed */
   ageCard?: number;
   /** each turn's numbers per people, for the statistics screen (stats.ts) */

@@ -1,7 +1,7 @@
-import { DEFAULT_TURN_LIMIT, score } from '../engine/game.ts';
+import { score, turnLimitOf } from '../engine/game.ts';
 import type { GameState } from '../engine/types.ts';
 import { Ico, InfoButton } from './bits.tsx';
-import { holdLeft, isOpen, opensText, progress, VICTORIES, victoryOn } from '../engine/victory.ts';
+import { goalText, holdLeft, isOpen, opensText, progress, VICTORIES, victoryOn } from '../engine/victory.ts';
 
 const V_ICON: Record<string, string> = {
   conquest: 'victory-domination',
@@ -25,7 +25,7 @@ const short = (t: string) =>
 export function VictoryDialog({ game, onClose }: { game: GameState; onClose: () => void }) {
   const me = game.civs.find(c => c.isPlayer)!;
   const rivals = game.civs.filter(c => c.alive && !c.independent && !c.isPlayer);
-  const limit = game.settings.turnLimit ?? DEFAULT_TURN_LIMIT;
+  const limit = turnLimitOf(game);
   const best = rivals.slice().sort((a, b) => score(game, b.id) - score(game, a.id))[0];
   return (
     <div className="modal-back" onClick={onClose}>
@@ -85,7 +85,7 @@ export function VictoryDialog({ game, onClose }: { game: GameState; onClose: () 
                       <Ico name="lock" fallback="🔒" size={12} /> {opensText(v)}
                     </small>
                   )}{' '}
-                  <InfoButton label={`${v.name}: the goal`}>{v.goal}</InfoButton>
+                  <InfoButton label={`${v.name}: the goal`}>{goalText(game, v.id)}</InfoButton>
                 </h3>
                 <Bar label="You" value={mine.value} text={mine.text} />
                 {lead && (

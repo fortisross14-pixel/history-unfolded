@@ -92,6 +92,8 @@ import {
 import { AREA_NAMES, type Area } from '../data/dynasties.ts';
 import { difficultyOf, yieldFactor } from './difficulty.ts';
 import { victoryTurn } from './victory.ts';
+import { pace, speedOf } from './speed.ts';
+import { ambitionTech } from './ambition.ts';
 import { aiPathTurn, enterAge } from './paths.ts';
 import { crisisTurn } from './crises.ts';
 import { faithTurn } from './faith.ts';
@@ -1130,6 +1132,7 @@ export function levy(s: GameState, cityId: number): Result {
 export const growthCost = (s: GameState, c: City) =>
   Math.round(
     (15 + (c.pop / 1000) * 12 + (c.pop / 1000) ** 2 * 0.6) *
+      growthPace(s) *
       pct(civMods(s, c.civId).growthPct) *
       Math.max(0.6, 1 - 0.08 * housingCells(s, c).spare),
   );
@@ -1355,7 +1358,9 @@ function endTurnInner(s: GameState): string[] {
       else if (r.msg) events.push(r.msg);
     }
   }
-  const logStart = s.log.length;
+  // the newest entry before the rivals act: found again afterwards by identity, since the log is
+  // bounded and its indexes shift when it rolls over
+  const logMark = s.log[s.log.length - 1];
   // AI acts after the player, in the same turn
   for (const civ of s.civs)
     if (!civ.isPlayer && civ.alive) {
@@ -1376,7 +1381,7 @@ function endTurnInner(s: GameState): string[] {
   // the player's sentries see what came near
   events.push(...wakeSentries(s, me.id));
   // tell the player about anything the AI did to them (battles come as one short line each)
-  for (const e of s.log.slice(logStart))
+  for (const e of s.log.slice(logMark ? s.log.lastIndexOf(logMark) + 1 : 0))
     if (e.civId !== me.id && e.text.includes(me.name) && !e.text.startsWith('Battle:'))
       events.push(e.text);
   for (const r of s.battles ?? []) if (r.id >= firstBattleId) events.push(battleNews(s, r));
@@ -1459,14 +1464,17 @@ function endTurnInner(s: GameState): string[] {
       marketTake(s, cap0, { saltpeter: Math.min(have, powder) });
     }
     // stores hold only so much: what does not fit is lost
-    capStores(s, civ.id, econ);
-    // what the realm made this turn, for the dominance victories
+    const wasted = capStores(s, civ.id, econ);
+    // what the realm made this turn, for the dominance victories; goods made only to rot past
+    // the store limit are no wealth
     let gdp = gold * yf;
+    const madeBy: Record<string, number> = {};
     for (const e of econ.values()) {
       gdp += e.total.prod + Math.max(0, e.surplus) * 0.25;
-      for (const [k, n] of Object.entries(e.total.goods))
-        gdp += n * (GDP_WEIGHT[GOODS[k]?.kind ?? 'raw'] ?? 1);
+      for (const [k, n] of Object.entries(e.total.goods)) madeBy[k] = (madeBy[k] ?? 0) + n;
     }
+    for (const [k, n] of Object.entries(madeBy))
+      gdp += Math.max(0, n - (wasted[k] ?? 0)) * (GDP_WEIGHT[GOODS[k]?.kind ?? 'raw'] ?? 1);
     // the realm's pressures, read by crises (crises.ts): crowding, hunger, debt, industry, comfort
     let crowd = 0,
       starving = 0,
@@ -2139,6 +2147,11 @@ export function score(s: GameState, civId: number): number {
 }
 
 export const DEFAULT_TURN_LIMIT = 400;
+/** The turn this game ends on by score: as set up, else its speed's length. */
+export const turnLimitOf = (s: GameState) =>
+  s.settings.turnLimit ?? (s.settings.speed ? speedOf(s).turns : DEFAULT_TURN_LIMIT);
+/** Growth is paced more gently than research: people must still be fed turn by turn. */
+const growthPace = (s: GameState) => (1 + pace(s)) / 2;
 
 /** Buildings of the industrial economy: where strikes start. */
 const INDUSTRY = new Set([
@@ -2161,7 +2174,8 @@ const GDP_WEIGHT: Record<string, number> = { food: 0.5, raw: 1, luxury: 2, made:
  * best score at the turn limit. Returns lines for the player (rivals close to winning).
  */
 export function checkVictory(s: GameState): string[] {
-  if (s.ended) return [];
+  // a game already decided and played on is a sandbox: its result stands, nothing ends it again
+  if (s.ended || s.sandbox) return [];
   const me = player(s);
   if (!me.alive) {
     s.ended = { winner: -1, reason: 'defeat' };
@@ -2178,11 +2192,22 @@ export function checkVictory(s: GameState): string[] {
     s.ended = { winner: v.winner.civId, reason: v.winner.kind };
     return v.news;
   }
-  if (s.turn >= (s.settings.turnLimit ?? DEFAULT_TURN_LIMIT)) {
+  if (s.turn >= turnLimitOf(s)) {
     const best = alive.sort((x, y) => score(s, y.id) - score(s, x.id))[0];
     s.ended = { winner: best.id, reason: 'score' };
   }
   return v.news;
+}
+
+/**
+ * Play on after the game was decided: the result is kept for good and the victory checks rest,
+ * so a goal already met (or a turn limit already passed) cannot end the game a second time.
+ */
+export function keepPlaying(s: GameState): boolean {
+  if (!s.ended || !player(s).alive) return false;
+  s.sandbox = { ...s.ended, turn: s.turn };
+  delete s.ended;
+  return true;
 }
 
 // ---------------------------------------------------------------- battle
@@ -2448,7 +2473,7 @@ export const territoryRadius = (s: GameState, civId: number) =>
   TERRITORY_RADIUS + Math.floor(civMods(s, civId).territoryRadius);
 
 /** Later eras cost more than their listed base (indexed by era, 1..4). */
-const ERA_COST = [1, 1.3, 1.6, 2, 4.5, 3.5];
+const ERA_COST = [1, 1.3, 1.6, 2, 2.6, 3];
 
 /** Research cost after culture leanings and bonuses. */
 export function techCost(s: GameState, civ: Civ, id: string): number {
@@ -2462,7 +2487,7 @@ export function techCost(s: GameState, civ: Civ, id: string): number {
     !civ.techs.some(x => TECHS[x]?.era === t.era && TECHS[x]?.gate === undefined)
       ? -25
       : 0;
-  return Math.round(t.cost * ERA_COST[t.era] * pct(m.researchPct + fav + first));
+  return Math.max(1, Math.round(t.cost * ERA_COST[t.era] * pace(s) * pct(m.researchPct + fav + first)));
 }
 
 /** What to research next: the player's goal path, else (AI) a pick that suits its plans. */
@@ -2476,6 +2501,10 @@ export function nextResearch(s: GameState, civ: Civ): string | null {
     }
   }
   if (civ.isPlayer || !avail.length) return null;
+  // what its ambition cannot be won without comes first
+  const pull = ambitionTech(s, civ);
+  const step = pull ? goalStep(civ, pull) : null;
+  if (step && avail.some(a => a.id === step)) return step;
   // AI: cheapest first, with a pull toward its culture and war needs
   const atWarNow = s.wars.some(w => w.a === civ.id || w.b === civ.id);
   const rng = mulberry32(hashSeed(s.settings.map.seed, s.turn * 17 + civ.id));

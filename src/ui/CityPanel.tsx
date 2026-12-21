@@ -1,6 +1,6 @@
 import { colonyLimits, promoteInfo } from '../engine/colonies.ts';
 import { WONDERS } from '../data/wonders.ts';
-import { wondersIn } from '../engine/wonders.ts';
+import { wonderCost, wondersIn } from '../engine/wonders.ts';
 import { CONVERT_TURNS, faithById } from '../engine/faith.ts';
 import { governorOf } from '../engine/dynasty.ts';
 import { Icon } from './icons.tsx';
@@ -433,7 +433,7 @@ function WonderRow({ game, c }: { game: GameState; c: City }) {
       {held.length && w ? ' · ' : ''}
       {w && (
         <span title={`Building the ${w.name}`}>
-          {w.name} {Math.floor((c.wonder!.progress / w.prod) * 100)}%
+          {w.name} {Math.floor((c.wonder!.progress / wonderCost(game, w.id)) * 100)}%
         </span>
       )}
     </div>

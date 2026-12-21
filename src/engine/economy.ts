@@ -35,6 +35,7 @@ import { hexFood } from './mapgen.ts';
 import { colonyBuildProblem } from './colonies.ts';
 import type { BuildOrder, City, District, GameState, SlotState, Tier } from './types.ts';
 import { civMods, pct } from './mods.ts';
+import { paced } from './speed.ts';
 import { ITEMS } from '../data/items.ts';
 import { TECHS } from '../data/techs.ts';
 import { lineBonus, warPenalty } from './dynasty.ts';
@@ -912,7 +913,7 @@ export function builderPlan(s: GameState, c: City, prod: number) {
       d,
       t,
       progress: st.progress,
-      cost: t.build.prod,
+      cost: buildCost(s, t.id),
       builders: 0,
       perTurn: 0,
       turns: null,
@@ -937,13 +938,17 @@ export function builderPlan(s: GameState, c: City, prod: number) {
   };
 }
 
+/** Production a building takes at this game's speed. */
+export const buildCost = (s: GameState, typeId: string): number =>
+  paced(s, SLOT_TYPES[typeId]?.build.prod ?? 0);
+
 /** Turns a new building would take if queued now, beside what is already going. */
 export function turnsToBuild(s: GameState, c: City, typeId: string, prod: number): number | null {
   const p = builderPlan(s, c, prod);
   const going = p.lines.filter(l => l.state === 'building').length;
   const n = Math.min(p.crews, going + 1);
   const per = prod / n;
-  return per > 0 ? Math.max(1, Math.ceil(SLOT_TYPES[typeId].build.prod / per)) : null;
+  return per > 0 ? Math.max(1, Math.ceil(buildCost(s, typeId) / per)) : null;
 }
 
 /** Spend a turn's production through the builders; returns the buildings finished. */
@@ -977,10 +982,11 @@ export function build(s: GameState, c: City, prod: number): { text: string; type
     const share = left / open.length;
     left = 0;
     for (const j of [...open]) {
-      const put = Math.min(share, j.t.build.prod - j.st.progress);
+      const cost = buildCost(s, j.t.id);
+      const put = Math.min(share, cost - j.st.progress);
       j.st.progress += put;
       left += share - put;
-      if (j.st.progress >= j.t.build.prod - 1e-9) {
+      if (j.st.progress >= cost - 1e-9) {
         j.st.built = true;
         open.splice(open.indexOf(j), 1);
         if (j.t.id === 'harbour' || j.t.id === 'shipyard') invalidateMarkets();
@@ -1437,7 +1443,12 @@ export function storeCaps(s: GameState, civId: number, econ?: Map<number, CityEc
 }
 
 /** Goods past the store limit are lost: each settlement gives up its share. */
-export function capStores(s: GameState, civId: number, econ?: Map<number, CityEconomy>) {
+export function capStores(
+  s: GameState,
+  civId: number,
+  econ?: Map<number, CityEconomy>,
+): Record<string, number> {
+  const lost: Record<string, number> = {};
   const { cap } = storeCaps(s, civId, econ);
   const mine = s.cities.filter(c => c.civId === civId);
   const total: Record<string, number> = {};
@@ -1447,8 +1458,10 @@ export function capStores(s: GameState, civId: number, econ?: Map<number, CityEc
     const lim = cap(g);
     if (n <= lim) continue;
     const k = lim / n;
+    lost[g] = n - lim;
     for (const c of mine) if (c.stockpile[g]) c.stockpile[g] *= k;
   }
+  return lost;
 }
 
 /** Saltpeter a realm's firearms burn as powder each turn. */

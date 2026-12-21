@@ -11,7 +11,7 @@ import { inCivilWar } from './dynasty.ts';
 import { marketSpend, marketStock } from './economy.ts';
 import { distance } from './hex.ts';
 import { tagCounts } from './mods.ts';
-import type { Bundle, City, GameState, Offer, Proposal, Treaty } from './types.ts';
+import type { Bundle, City, GameState, Offer, Proposal } from './types.ts';
 
 export const DEAL_TURNS = 20;
 export const PACT_TURNS = 30;
@@ -185,7 +185,13 @@ const ledgerCache = new WeakMap<
   { key: string; by: Map<number, Record<string, GoodLine>> }
 >();
 export function ledgerOf(s: GameState, civId: number): Record<string, GoodLine> {
-  const key = `${s.turn}|${s.treaties.length}|${s.cities.length}|${s.districts.length}`;
+  // stores and finished buildings are part of the key: a trade, a refit or a new building in the
+  // same turn must show in the next preview, not only after the turn ends
+  let stock = 0,
+    built = 0;
+  for (const c of s.cities) for (const g in c.stockpile) stock += c.stockpile[g];
+  for (const d of s.districts) for (const x of d.slots) if (x.built) built++;
+  const key = `${s.turn}|${s.treaties.length}|${s.cities.length}|${s.districts.length}|${Math.round(stock * 10)}|${built}`;
   let c = ledgerCache.get(s);
   if (!c || c.key !== key) {
     c = { key, by: new Map() };
@@ -501,7 +507,17 @@ export function diplomacyTurn(s: GameState): string[] {
       continue;
     }
     if (t.kind !== 'trade') continue;
-    const ok = flow(s, t, t.a, t.b, t.aGives) && flow(s, t, t.b, t.a, t.bGives);
+    // both sides are checked against what they hold before anything moves: a deal is delivered
+    // whole or not at all
+    const aCan = canFlow(s, t.a, t.aGives),
+      bCan = canFlow(s, t.b, t.bGives);
+    if (!aCan) remember(s, t.b, t.a, 'unpaid', 'Failed to deliver what was agreed', -10, 0.2);
+    if (!bCan) remember(s, t.a, t.b, 'unpaid', 'Failed to deliver what was agreed', -10, 0.2);
+    const ok = aCan && bCan;
+    if (ok) {
+      flow(s, t.a, t.b, t.aGives);
+      flow(s, t.b, t.a, t.bGives);
+    }
     if (!ok) {
       s.treaties = s.treaties.filter(x => x !== t);
       if (t.a === me.id || t.b === me.id)
@@ -516,28 +532,34 @@ export function diplomacyTurn(s: GameState): string[] {
   return out;
 }
 
-function flow(s: GameState, t: Treaty, from: number, to: number, b?: Bundle): boolean {
+/** Can a side deliver its half of a deal this turn: the gold in its treasury, the goods in its market? */
+function canFlow(s: GameState, from: number, b?: Bundle): boolean {
   if (!b) return true;
+  if (b.goldPerTurn && s.civs[from].gold < b.goldPerTurn) return false;
+  const goods = Object.entries(b.goodsPerTurn ?? {});
+  if (goods.length) {
+    const src = capitalOf(s, from);
+    if (!src) return false;
+    const have = marketStock(s, src);
+    if (goods.some(([g, n]) => (have[g] ?? 0) < n - 1e-9)) return false;
+  }
+  return true;
+}
+
+/** Move one side's half of a deal. Only called once both sides passed canFlow. */
+function flow(s: GameState, from: number, to: number, b?: Bundle) {
+  if (!b) return;
   if (b.goldPerTurn) {
-    if (s.civs[from].gold < b.goldPerTurn) {
-      remember(s, to, from, 'unpaid', 'Failed to pay what was agreed', -10, 0.2);
-      return false;
-    }
     s.civs[from].gold -= b.goldPerTurn;
     s.civs[to].gold += b.goldPerTurn;
   }
   if (b.goodsPerTurn && Object.keys(b.goodsPerTurn).length) {
     const src = capitalOf(s, from),
-      dst = capitalOf(s, to);
-    if (!src || !dst || !marketSpend(s, src, b.goodsPerTurn)) {
-      remember(s, to, from, 'unpaid', 'Failed to deliver what was agreed', -10, 0.2);
-      return false;
-    }
+      dst = capitalOf(s, to) ?? src;
+    if (!src || !dst || !marketSpend(s, src, b.goodsPerTurn)) return;
     for (const [g, n] of Object.entries(b.goodsPerTurn))
       dst.stockpile[g] = (dst.stockpile[g] ?? 0) + n;
   }
-  void t;
-  return true;
 }
 
 export function newProposal(s: GameState, p: Omit<Proposal, 'id' | 'turn'>): Proposal {

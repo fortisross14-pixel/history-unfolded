@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ERAS, TECHS } from '../data/techs.ts';
 import { WONDER_CULTURE, WONDER_LIST, WONDER_SCORE, WONDERS } from '../data/wonders.ts';
 import { rankOf } from '../engine/economy.ts';
+import { wonderCost } from '../engine/wonders.ts';
 import type { Civ, GameState } from '../engine/types.ts';
 import { Art, GoodIcon, Ico, InfoButton } from './bits.tsx';
 import { EffChips, modEffs } from './NationDialog.tsx';
@@ -118,8 +119,8 @@ export function WonderDialog({
                         <b>{w.name}</b>
                       </span>
                       <span className="chips wd-cost" title="Cost">
-                        <span className="chip" title={`${w.prod} production`}>
-                          <Ico name="production" fallback="⚒" size={16} /> <b>{w.prod}</b>
+                        <span className="chip" title={`${wonderCost(game, w.id)} production`}>
+                          <Ico name="production" fallback="⚒" size={16} /> <b>{wonderCost(game, w.id)}</b>
                         </span>
                         {Object.entries(w.goods).map(([k, n]) => (
                           <span key={k} className="chip" title={`${n} ${k}`}>

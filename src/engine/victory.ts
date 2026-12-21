@@ -4,8 +4,10 @@
  * victories must be held for HOLD turns, so rivals see them coming and can answer. At the turn
  * limit the best score wins.
  */
-import { ageOf, ERAS, TECH_LIST } from '../data/techs.ts';
+import { ageOf, ERAS, TECH_LIST, TECHS } from '../data/techs.ts';
+import { WONDERS } from '../data/wonders.ts';
 import { alliesOf } from './diplomacy.ts';
+import { speedOf } from './speed.ts';
 import type { Civ, GameState } from './types.ts';
 
 export type VictoryKind = 'conquest' | 'cultural' | 'economic' | 'diplomatic' | 'scientific';
@@ -25,6 +27,52 @@ export const CULTURE_SHARE = 0.4;
 export const GDP_SHARE = 0.5;
 export const LEAGUE_SHARE = 0.5;
 
+/** Great peoples the game began with: the dominance goals are measured against the field. */
+const field = (s: GameState) => s.civs.filter(c => !c.independent && !c.raiders).length;
+/**
+ * The share of the world's culture that wins: 40% in a full field. With few rivals an even split
+ * is already close to that, so the goal rises (half the world with three peoples, three quarters
+ * with two): dominance must mean standing well above the others.
+ */
+export const cultureShare = (s: GameState) =>
+  Math.max(CULTURE_SHARE, Math.min(0.75, Math.round(150 / field(s)) / 100));
+/** The share of world GDP that wins: 50% in a full field, more with few rivals. */
+export const gdpShare = (s: GameState) =>
+  Math.max(GDP_SHARE, Math.min(0.8, Math.round(180 / field(s)) / 100));
+/**
+ * A dominance victory is more than a share: each asks for one late work of the people's own, so
+ * the goal cannot be met the turn the Renaissance opens, rivals see what is still missing and
+ * can race for it or take it.
+ * Cultural: a wonder of the Renaissance or the Industrial age, held (built or captured).
+ */
+export function holdsLateWonder(s: GameState, civId: number): boolean {
+  return (s.wonders ?? []).some(
+    w =>
+      (TECHS[WONDERS[w.id]?.tech]?.era ?? 0) >= 4 &&
+      s.cities.find(c => c.id === w.cityId)?.civId === civId,
+  );
+}
+/** Economic: a Stock Exchange standing in one of its settlements. */
+export function hasBuilt(s: GameState, civId: number, type: string): boolean {
+  const mine = new Set<number>();
+  for (const c of s.cities) if (c.civId === civId) mine.add(c.id);
+  return s.districts.some(d => mine.has(d.cityId) && d.slots.some(x => x.built && x.type === type));
+}
+/** Turns a dominance goal must be held in this game (shorter in quicker games). */
+export const holdOf = (s: GameState, v: VictoryInfo) => (v.hold ? speedOf(s).hold : 0);
+/** A victory's goal in this game's own numbers. */
+export function goalText(s: GameState, kind: VictoryKind): string {
+  const v = VICTORY[kind];
+  const pc = (x: number) => `${Math.round(x * 100)}%`;
+  if (kind === 'cultural')
+    return `Hold a wonder of the Renaissance or later, and make ${pc(cultureShare(s))} of the world's culture each turn, for ${holdOf(s, v)} turns.`;
+  if (kind === 'economic')
+    return `Build a Stock Exchange, and make ${pc(gdpShare(s))} of the world's wealth (GDP) each turn, for ${holdOf(s, v)} turns.`;
+  if (kind === 'diplomatic')
+    return `Lead a league of allies holding over ${pc(LEAGUE_SHARE)} of the world's people, as its largest member, for ${holdOf(s, v)} turns.`;
+  return v.goal;
+}
+
 export const VICTORIES: VictoryInfo[] = [
   {
     id: 'conquest',
@@ -37,14 +85,14 @@ export const VICTORIES: VictoryInfo[] = [
     id: 'cultural',
     name: 'Cultural domination',
     opensAt: 4,
-    goal: `Make ${CULTURE_SHARE * 100}% of the world's culture each turn, for ${HOLD} turns.`,
+    goal: `Hold a wonder of the Renaissance or later, and make ${CULTURE_SHARE * 100}% of the world's culture each turn (more with few rivals), for ${HOLD} turns.`,
     hold: HOLD,
   },
   {
     id: 'economic',
     name: 'Economic dominance',
     opensAt: 4,
-    goal: `Make ${GDP_SHARE * 100}% of the world's wealth (GDP) each turn, for ${HOLD} turns.`,
+    goal: `Build a Stock Exchange, and make ${GDP_SHARE * 100}% of the world's wealth (GDP) each turn (more with few rivals), for ${HOLD} turns.`,
     hold: HOLD,
   },
   {
@@ -99,20 +147,24 @@ export function progress(
     case 'cultural': {
       const world = great(s).reduce((a, c) => a + (c.stats?.culture ?? 0), 0);
       const share = world ? (civ.stats?.culture ?? 0) / world : 0;
+      const goal = cultureShare(s);
+      const legacy = holdsLateWonder(s, civ.id);
       return {
-        value: Math.min(1, share / CULTURE_SHARE),
-        met: share >= CULTURE_SHARE,
-        text: `${Math.round(share * 100)}% of the world's culture (goal ${CULTURE_SHARE * 100}%)`,
+        value: Math.min(1, share / goal) * (legacy ? 1 : 0.85),
+        met: share >= goal && legacy,
+        text: `${Math.round(share * 100)}% of the world's culture (goal ${Math.round(goal * 100)}%)${legacy ? '' : ', no late wonder yet'}`,
       };
     }
     case 'economic': {
       // the world economy counts free peoples too
       const world = s.civs.filter(c => c.alive).reduce((a, c) => a + (c.stats?.gdp ?? 0), 0);
       const share = world ? (civ.stats?.gdp ?? 0) / world : 0;
+      const goal = gdpShare(s);
+      const bourse = hasBuilt(s, civ.id, 'stock-exchange');
       return {
-        value: Math.min(1, share / GDP_SHARE),
-        met: share >= GDP_SHARE,
-        text: `${Math.round(share * 100)}% of world GDP (goal ${GDP_SHARE * 100}%)`,
+        value: Math.min(1, share / goal) * (bourse ? 1 : 0.85),
+        met: share >= goal && bourse,
+        text: `${Math.round(share * 100)}% of world GDP (goal ${Math.round(goal * 100)}%)${bourse ? '' : ', no Stock Exchange yet'}`,
       };
     }
     case 'diplomatic': {
@@ -142,43 +194,67 @@ export function progress(
 
 /**
  * Called each turn: track who holds which goal; returns the winner once a goal has been held
- * long enough, and lines for the player when a rival starts or loses a hold.
+ * long enough, and lines for the player when a rival starts or loses a hold. Every people that
+ * meets a goal counts its own turns (two can hold 40% of the world's culture at once): the one
+ * holding longest leads, and a tie goes to the one further past the goal.
  */
 export function victoryTurn(s: GameState): {
   winner?: { civId: number; kind: VictoryKind };
   news: string[];
 } {
   s.holding ??= {};
+  s.holds ??= {};
   const news: string[] = [];
   const me = s.civs.find(c => c.isPlayer);
+  let winner: { civId: number; kind: VictoryKind } | undefined;
   for (const v of VICTORIES) {
     if (v.id === 'conquest' || !victoryOn(s, v.id)) continue;
-    const holder = great(s).find(c => isOpen(c, v) && progress(s, c, v.id).met);
-    const was = s.holding[v.id];
-    if (!holder) {
-      if (was && me && was.civId !== me.id)
-        news.push(`The ${s.civs[was.civId].name} no longer hold the ${v.name} goal.`);
+    const meeting = great(s).filter(c => isOpen(c, v) && progress(s, c, v.id).met);
+    const since = (s.holds[v.id] ??= {});
+    // older saves knew one holder only: its count carries over
+    const old = s.holding[v.id];
+    if (old && since[old.civId] === undefined && meeting.some(c => c.id === old.civId))
+      since[old.civId] = old.since;
+    for (const id of Object.keys(since).map(Number)) {
+      if (meeting.some(c => c.id === id)) continue;
+      delete since[id];
+      if (me && id !== me.id && v.hold)
+        news.push(`The ${s.civs[id].name} no longer hold the ${v.name} goal.`);
+    }
+    for (const c of meeting) {
+      if (since[c.id] !== undefined) continue;
+      since[c.id] = s.turn;
+      if (v.hold && me)
+        news.push(
+          c.id === me.id
+            ? `You hold the ${v.name} goal: keep it ${holdOf(s, v)} turns to win.`
+            : `Warning: the ${c.name} hold the ${v.name} goal. In ${holdOf(s, v)} turns they win.`,
+        );
+    }
+    if (!meeting.length) {
       delete s.holding[v.id];
       continue;
     }
-    if (!was || was.civId !== holder.id) {
-      s.holding[v.id] = { civId: holder.id, since: s.turn };
-      if (v.hold && me)
-        news.push(
-          holder.id === me.id
-            ? `You hold the ${v.name} goal: keep it ${v.hold} turns to win.`
-            : `Warning: the ${holder.name} hold the ${v.name} goal. In ${v.hold} turns they win.`,
-        );
-    }
-    if (s.turn - s.holding[v.id].since >= v.hold)
-      return { winner: { civId: holder.id, kind: v.id }, news };
+    const lead = meeting
+      .map(c => ({ c, since: since[c.id], share: victoryShare(s, c, v.id) }))
+      .sort((a, b) => a.since - b.since || b.share - a.share || a.c.id - b.c.id)[0];
+    s.holding[v.id] = { civId: lead.c.id, since: lead.since };
+    if (!winner && s.turn - lead.since >= holdOf(s, v)) winner = { civId: lead.c.id, kind: v.id };
   }
-  return { news };
+  return { winner, news };
+}
+
+/** How far a people stands on a victory's own measure, to break ties between equal holds. */
+function victoryShare(s: GameState, civ: Civ, kind: VictoryKind): number {
+  if (kind === 'cultural') return civ.stats?.culture ?? 0;
+  if (kind === 'economic') return civ.stats?.gdp ?? 0;
+  if (kind === 'diplomatic') return popOf(s, civ.id);
+  return progress(s, civ, kind).value;
 }
 
 /** Turns left before the holder of a goal wins it, or null when nobody holds it. */
 export function holdLeft(s: GameState, kind: VictoryKind): { civId: number; left: number } | null {
   const h = s.holding?.[kind];
   if (!h) return null;
-  return { civId: h.civId, left: Math.max(0, VICTORY[kind].hold - (s.turn - h.since)) };
+  return { civId: h.civId, left: Math.max(0, holdOf(s, VICTORY[kind]) - (s.turn - h.since)) };
 }

@@ -22,6 +22,7 @@ import {
 import { describeMods } from '../data/mods.ts';
 import { isCoastal } from './economy.ts';
 import { civMods, majorDomains, pct } from './mods.ts';
+import { pace } from './speed.ts';
 import { hashSeed, mulberry32, type Rng } from './rng.ts';
 import { MANDATE_LIST, MANDATES, mandateNeed, mandateOpen, survey, type Survey } from './tomes.ts';
 import type { Civ, CultureState, GameState, Tome, TomeMission } from './types.ts';
@@ -47,9 +48,13 @@ export function noteDeed(civ: Civ | undefined, k: string, n = 1) {
 }
 
 export const missionCost = (s: GameState, civ: Civ, age = civ.culture.tome?.age ?? worldAge(s)) =>
-  Math.round(MISSION_COST[Math.min(5, Math.max(1, age))] * pct(civMods(s, civ.id).cultureCostPct));
+  Math.round(
+    MISSION_COST[Math.min(5, Math.max(1, age))] * pace(s) * pct(civMods(s, civ.id).cultureCostPct),
+  );
 export const majorCost = (s: GameState, civ: Civ, age = civ.culture.tome?.age ?? worldAge(s)) =>
-  Math.round(MAJOR_COST[Math.min(5, Math.max(1, age))] * pct(civMods(s, civ.id).cultureCostPct));
+  Math.round(
+    MAJOR_COST[Math.min(5, Math.max(1, age))] * pace(s) * pct(civMods(s, civ.id).cultureCostPct),
+  );
 
 export const hasMajor = (civ: Civ, d: Domain) => majorDomains(civ).includes(d);
 

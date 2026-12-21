@@ -8,6 +8,7 @@ import { InstallButton } from './InstallButton.tsx';
 import { Atlas, MapPlate } from './Atlas.tsx';
 import { DIFFICULTIES, DIFFICULTY_ORDER, type Difficulty } from '../engine/difficulty.ts';
 import { VICTORY } from '../engine/victory.ts';
+import { SPEED_ORDER, SPEEDS, type Speed } from '../engine/speed.ts';
 import { InfoButton } from './bits.tsx';
 import { RulerPicker } from './RulerPicker.tsx';
 import { RULERS } from '../data/rulers.ts';
@@ -47,13 +48,19 @@ export function Menu({
       map: { type, size, seaLevel, climate, rainfall, resources, mountains, seed },
       civCount: civs,
       playerName: '',
-      turnLimit,
+      turnLimit: SPEEDS[speed].turns,
+      speed,
       difficulty,
       noVictory: noVictory.length ? noVictory : undefined,
       ruler: r,
       rivals,
     });
-  const [turnLimit, setTurnLimit] = useState(400);
+  // short sittings suit a phone: Quick there, Standard on larger screens
+  const [speed, setSpeed] = useState<Speed>(() =>
+    typeof window !== 'undefined' && Math.min(window.innerWidth, window.innerHeight) < 600
+      ? 'quick'
+      : 'standard',
+  );
   const [difficulty, setDifficulty] = useState<Difficulty>('normal');
   const [noVictory, setNoVictory] = useState<NonNullable<GameSettings['noVictory']>>([]);
 
@@ -269,11 +276,15 @@ export function Menu({
                 </span>
               </label>
               <label className="field">
-                <span>Game length</span>
-                <select value={turnLimit} onChange={e => setTurnLimit(Number(e.target.value))}>
-                  {[200, 300, 400, 600].map(n => (
-                    <option key={n} value={n}>
-                      {n} turns
+                <span>Game speed</span>
+                <select
+                  value={speed}
+                  onChange={e => setSpeed(e.target.value as Speed)}
+                  title={SPEEDS[speed].note}
+                >
+                  {SPEED_ORDER.map(k => (
+                    <option key={k} value={k}>
+                      {SPEEDS[k].name} · {SPEEDS[k].turns} turns
                     </option>
                   ))}
                 </select>

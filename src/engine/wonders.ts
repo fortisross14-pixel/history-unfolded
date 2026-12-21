@@ -9,6 +9,8 @@ import { WONDERS, WONDER_CULTURE, WONDER_LIST, type WonderDef } from '../data/wo
 import { difficultyOf } from './difficulty.ts';
 import { isCoastal, marketSpend, marketStock, rankOf } from './economy.ts';
 import { log } from './game.ts';
+import { paced } from './speed.ts';
+import { ambitionWonder } from './ambition.ts';
 import { tagCounts } from './mods.ts';
 import { hashSeed, mulberry32 } from './rng.ts';
 import type { City, Civ, GameState } from './types.ts';
@@ -27,11 +29,13 @@ export function wondersOf(s: GameState, civId: number): WonderDef[] {
   const mine = new Set(s.cities.filter(c => c.civId === civId).map(c => c.id));
   return (s.wonders ?? []).filter(w => mine.has(w.cityId) && WONDERS[w.id]).map(w => WONDERS[w.id]);
 }
+/** Production a wonder takes at this game's speed. */
+export const wonderCost = (s: GameState, id: string) => paced(s, WONDERS[id]?.prod ?? 0);
 /** Who is building a wonder now, and how far along (0..1). */
 export const builders = (s: GameState, id: string) =>
   s.cities
     .filter(c => c.wonder?.id === id)
-    .map(c => ({ city: c, share: c.wonder!.progress / WONDERS[id].prod }));
+    .map(c => ({ city: c, share: c.wonder!.progress / wonderCost(s, id) }));
 
 /** Why a settlement cannot start a wonder, or null. */
 export function wonderProblem(s: GameState, cityId: number, id: string): string | null {
@@ -101,7 +105,7 @@ export function workOnWonder(
   }
   const put = queueEmpty ? prod : prod * WONDER_SHARE;
   c.wonder.progress += put;
-  if (c.wonder.progress >= w.prod) {
+  if (c.wonder.progress >= wonderCost(s, w.id)) {
     delete c.wonder;
     s.wonders ??= [];
     s.wonders.push({ id: w.id, cityId: c.id, civId: c.civId, turn: s.turn });
@@ -147,6 +151,17 @@ export function aiWonderTurn(s: GameState, civ: Civ, prodOf: (c: City) => number
   const busy = mine.filter(c => c.wonder).length;
   const most = difficultyOf(s).id === 'hard' ? 2 : 1;
   if (busy >= most) return;
+  // a people after the cultural victory goes for the late wonder it needs as soon as it can
+  const wanted = ambitionWonder(s, civ);
+  if (wanted) {
+    const at = mine
+      .filter(c => !c.wonder && !wonderProblem(s, c.id, wanted))
+      .sort((a, b) => prodOf(b) - prodOf(a))[0];
+    if (at && builders(s, wanted).every(b => b.share < 0.8)) {
+      startWonder(s, at.id, wanted);
+      return;
+    }
+  }
   const r = mulberry32(hashSeed(s.settings.map.seed, s.turn * 61 + civ.id * 389 + 9));
   if (r() > AI_WONDER_CHANCE[difficultyOf(s).id]) return;
   const tags = tagCounts(civ);

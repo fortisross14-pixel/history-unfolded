@@ -3,6 +3,7 @@
  * it, cavalry once it has horses), equips its levies with what its cities can pay for, expands
  * with settlers, keeps a garrison in each city and goes to war when it feels much stronger.
  */
+import { ambitionTurn } from './ambition.ts';
 import {
   DEFAULT_LOADOUT,
   DEFAULT_SHIP,
@@ -660,6 +661,41 @@ function fillDistrict(s: GameState, civ: Civ, c: City, d: District, plan: (strin
   }
 }
 
+/**
+ * Order a great building (one in the realm) where it does most: the district with the most
+ * buildings of its line, in an empty cell or in place of the least needed one.
+ */
+function placeGreat(s: GameState, civ: Civ, type: string): boolean {
+  const b = SLOT_TYPES[type];
+  if (!b || (b.tech && !civ.techs.includes(b.tech))) return false;
+  const mine = s.cities.filter(c => c.civId === civ.id);
+  const ds = mine.flatMap(c => cityDistricts(s, c).map(d => ({ c, d })));
+  if (ds.some(x => x.d.slots.some(sl => sl.type === type))) return false;
+  const ranked = ds
+    .filter(x => !slotProblem(s, civ.id, x.d.hex, isCentre(x.d), type, x.d.id))
+    .map(x => ({
+      ...x,
+      n: x.d.slots.filter(sl => sl.type && SLOT_TYPES[sl.type]?.line === b.line).length,
+    }))
+    .sort((x, y) => y.n - x.n || y.c.pop - x.c.pop);
+  for (const { d } of ranked) {
+    const types = d.slots.map(x => x.type);
+    const houses = types.filter(t => isHousing(t)).length;
+    const spare = (t: string | null, i: number) => {
+      if (i === 4 && isCentre(d)) return false;
+      if (!t) return true;
+      const o = SLOT_TYPES[t];
+      if (!o || o.fixed || o.boost || (o.role && o.role !== 'base')) return false;
+      if (isHousing(t)) return houses > MIN_HOUSING;
+      return o.line !== b.line;
+    };
+    let at = types.findIndex((t, i) => !t && spare(t, i));
+    if (at < 0) at = types.findIndex((t, i) => spare(t, i));
+    if (at >= 0 && setSlot(s, d.id, at, type).ok) return true;
+  }
+  return false;
+}
+
 export function planDistricts(s: GameState, civ: Civ, c: City, force = false) {
   // replanning is costly: each settlement looks again every few turns, staggered
   const ds = cityDistricts(s, c);
@@ -951,6 +987,10 @@ export function aiTurn(s: GameState, civ: Civ) {
   const rng = mulberry32(hashSeed(s.settings.map.seed, s.turn * 131 + civ.id));
   ensureDesigns(s, civ);
   chooseCulture(s, civ, rng);
+  // the route to victory it has set itself; what that route needs built is ordered here
+  ambitionTurn(s, civ);
+  if (civ.ambition?.kind === 'economic' && (s.turn + civ.id) % 3 === 0)
+    placeGreat(s, civ, 'stock-exchange');
   const cities = s.cities.filter(c => c.civId === civ.id);
   const mine = () => s.formations.filter(f => f.civId === civ.id);
 

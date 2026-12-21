@@ -41,6 +41,7 @@ import {
   invalidateMarkets,
   isCentre,
   slotProblem,
+  buildCost,
 } from './economy.ts';
 import {
   addCohorts,
@@ -289,7 +290,7 @@ function finishSlot(s: GameState, code: string): boolean {
   const sl = emptySlot(t);
   sl.built = true;
   sl.paid = true;
-  sl.progress = SLOT_TYPES[t]?.build.prod ?? 0;
+  sl.progress = buildCost(s, t);
   if (at < 0) dist.slots.push(sl);
   else dist.slots[at] = sl;
   invalidateMarkets();

@@ -504,8 +504,8 @@ export function DesignsDialog({ game, civId, open, onClose, report }: Props) {
                   </S>
                 ))}
               </div>
-              <div className="w-stats" title="Gear per cohort">
-                <Goods goods={cost} empty="free" />
+              <div className="w-stats" title="Gear for 100 people">
+                <Goods goods={cost} empty="free" /> <small className="muted">per 100 people</small>
               </div>
               {problem && <p className="bad">{problem}</p>}
               <button

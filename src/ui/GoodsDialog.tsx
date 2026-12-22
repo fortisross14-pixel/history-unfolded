@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { COMFORT_PEOPLE, GOODS, SPECIAL_MIN, STORE_PER_CELL } from '../data/goods.ts';
 import { bestPrice, DEAL_TURNS, evaluateOffer, ledgerOf } from '../engine/diplomacy.ts';
 import { atWar } from '../engine/game.ts';
+import { marketCities } from '../engine/economy.ts';
 import type { GameState, Offer } from '../engine/types.ts';
 import { Chip, Delta, GoodIcon, Ico, InfoButton } from './bits.tsx';
 import './declutter-city.css';
@@ -45,6 +46,22 @@ export function GoodsDialog({ game, civId, onDeal, onAct, onClose }: Props) {
       (a, b) =>
         (GOODS[a[0]]?.kind ?? '').localeCompare(GOODS[b[0]]?.kind ?? '') || b[1].stock - a[1].stock,
     );
+  // settlements not joined by road, river or sea keep stores of their own
+  const mine = game.cities.filter(c => c.civId === civId);
+  const stores: (typeof mine)[] = [];
+  for (const c of mine)
+    if (!stores.some(g => g.includes(c)))
+      stores.push(marketCities(game, c).filter(x => x.civId === civId));
+  const split = stores.length > 1;
+  const storeName = (g: typeof mine) => g[0].name + (g.length > 1 ? ` +${g.length - 1}` : '');
+  /** where a good lies, when the realm has more than one store */
+  const where = (good: string) =>
+    stores
+      .map(g => ({
+        name: storeName(g),
+        n: Math.floor(g.reduce((a, c) => a + (c.stockpile[good] ?? 0), 0) + 1e-6),
+      }))
+      .filter(x => x.n >= 1);
   const offer: Offer = {
     give: { goodsPerTurn: selling ? { [selling]: n } : {} },
     get: { goldPerTurn: price },
@@ -111,23 +128,30 @@ export function GoodsDialog({ game, civId, onDeal, onAct, onClose }: Props) {
             ))}
           </InfoButton>
         </div>
+        {split && (
+          <p className="stores-note small">
+            <Ico name="road" fallback="⇄" size={18} />{' '}
+            <span>
+              <b>{stores.length} separate stores.</b> Buildings use only their own; troops can be
+              equipped from all.
+            </span>
+            <InfoButton label="The separate stores" align="right">
+              {stores.map(g => (
+                <span key={g[0].id}>· {g.map(c => c.name).join(', ')}</span>
+              ))}
+              <span>A road, a river or two harbours join stores into one.</span>
+            </InfoButton>
+          </p>
+        )}
         <table className="ledger">
           <thead>
             <tr>
               <th>Good</th>
-              <th title="Made a turn" aria-label="Made a turn">
-                <Ico name="production" fallback="+" size={18} />
-              </th>
-              <th title="Used a turn" aria-label="Used a turn">
-                <Ico name="minus" fallback="−" size={18} />
-              </th>
-              <th title="Trade a turn" aria-label="Trade a turn">
-                <Ico name="trade" fallback="⇄" size={18} />
-              </th>
+              <th title="Made a turn">Made</th>
+              <th title="Used a turn">Used</th>
+              <th title="Trade a turn">Trade</th>
               <th title="Net a turn">Net</th>
-              <th title="Store / limit" aria-label="Store / limit">
-                <Ico name="goods" fallback="▣" size={18} />
-              </th>
+              <th title="Store / limit">Store</th>
               <th />
             </tr>
           </thead>
@@ -144,6 +168,13 @@ export function GoodsDialog({ game, civId, onDeal, onAct, onClose }: Props) {
                     >
                       <GoodIcon id={g} /> {GOODS[g]?.name ?? g}
                     </button>
+                    {split && l.stock >= 1 && (
+                      <small className="muted gl-where">
+                        {where(g)
+                          .map(x => `${x.name} ${x.n}`)
+                          .join(' · ')}
+                      </small>
+                    )}
                   </td>
                   <td>{l.made || ''}</td>
                   <td>{l.used ? `\u2212${l.used}` : ''}</td>
@@ -169,7 +200,7 @@ export function GoodsDialog({ game, civId, onDeal, onAct, onClose }: Props) {
                         title={runsOut ? `Runs out in ${runsOut} turns` : 'Out'}
                       >
                         {' '}
-                        · {runsOut ? `${runsOut}t` : 'out'}
+                        · {runsOut ? `${runsOut} turn${runsOut === 1 ? '' : 's'}` : 'out'}
                       </small>
                     )}
                   </td>

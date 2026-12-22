@@ -1272,11 +1272,41 @@ export function marketStock(s: GameState, c: City): Record<string, number> {
   return out;
 }
 
+/** Stores are sums of fractions: a hair under a whole number still counts as that number. */
+export const STORE_EPS = 1e-6;
+
 /** Pay goods from the city first, then the rest of its market. False (and nothing taken) if short. */
-export function marketSpend(s: GameState, c: City, cost: Record<string, number>): boolean {
-  const cities = marketCities(s, c);
+export const marketSpend = (s: GameState, c: City, cost: Record<string, number>) =>
+  spendFrom(marketCities(s, c), cost);
+
+/**
+ * The stores that arm troops and ships at a settlement: its own market first, then every other
+ * settlement of the realm. Gear is carried to the army, road or no road, so the Goods window's
+ * total is what an army can use. A besieged settlement can neither send nor be sent any, and a
+ * colony needs its road or harbour as for everything else.
+ */
+export function armsCities(s: GameState, c: City): City[] {
+  const near = marketCities(s, c);
+  if (c.siege) return near;
+  const rest = s.cities.filter(
+    x => x.civId === c.civId && !x.siege && !x.colony && !near.includes(x),
+  );
+  return [...near, ...rest];
+}
+
+export function armsStock(s: GameState, c: City): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const m of armsCities(s, c))
+    for (const [k, n] of Object.entries(m.stockpile)) out[k] = (out[k] ?? 0) + n;
+  return out;
+}
+
+export const armsSpend = (s: GameState, c: City, cost: Record<string, number>) =>
+  spendFrom(armsCities(s, c), cost);
+
+function spendFrom(cities: City[], cost: Record<string, number>): boolean {
   for (const [k, n] of Object.entries(cost)) {
-    if (cities.reduce((a, m) => a + (m.stockpile[k] ?? 0), 0) < n - 1e-9) return false;
+    if (cities.reduce((a, m) => a + (m.stockpile[k] ?? 0), 0) < n - STORE_EPS) return false;
   }
   for (const [k, n] of Object.entries(cost)) {
     let left = n;
@@ -1414,7 +1444,7 @@ export function civGoods(s: GameState, civId: number): Record<string, GoodLine> 
     l.made = Math.round(l.made * 10) / 10;
     l.used = Math.round(l.used * 10) / 10;
     l.net = Math.round((l.made - l.used + l.traded) * 10) / 10;
-    l.stock = Math.floor(l.stock);
+    l.stock = Math.floor(l.stock + STORE_EPS);
   }
   return out;
 }

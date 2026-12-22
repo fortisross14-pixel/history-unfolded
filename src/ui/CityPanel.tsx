@@ -39,8 +39,10 @@ import {
   SETTLERS_PEOPLE,
   territoryRadius,
 } from '../engine/game.ts';
+import { armsStock, shortOf, shortText } from '../engine/game.ts';
+import { loadoutCost } from '../engine/units.ts';
 import type { City, GameState } from '../engine/types.ts';
-import { Art, Chip, Delta, Emblem, Ico, InfoButton } from './bits.tsx';
+import { Art, Chip, Delta, Emblem, Goods, Ico, InfoButton } from './bits.tsx';
 import { GOODS } from '../data/goods.ts';
 import './declutter-city.css';
 import { CivBadge } from './Badge.tsx';
@@ -98,7 +100,7 @@ export function CityPanel({
   mine: boolean;
   onLevy: () => void;
   onSettlers: () => void;
-  onOpen: () => void;
+  onOpen: (tab?: 'overview' | 'districts' | 'production') => void;
   onShip: (designId: number) => void;
   onGovernor?: (dynastyId: number) => void;
   onRename?: (name: string) => void;
@@ -151,6 +153,17 @@ export function CityPanel({
       </div>
       {mine ? (
         <>
+          <div className="cp-open">
+            <button className="primary" onClick={() => onOpen('districts')}>
+              <Icon name="city" /> Districts
+            </button>
+            <button onClick={() => onOpen('production')}>
+              <Ico name="production" fallback="⚒" size={18} /> Production
+            </button>
+            <button onClick={() => onOpen('overview')}>
+              <Ico name="district" fallback="▦" size={18} /> Overview
+            </button>
+          </div>
           <div className="chips dc-stats">
             <Chip icon="people" n={c.pop.toLocaleString()} title="People" />
             <span
@@ -197,7 +210,7 @@ export function CityPanel({
           <div className="dc-line cp-goods">
             <GoodNets game={game} c={c} />
           </div>
-          <DepositsRow game={game} c={c} onOpen={onOpen} />
+          <DepositsRow game={game} c={c} onOpen={() => onOpen('overview')} />
           <BuildersRow game={game} c={c} prod={y.prod} />
           {(() => {
             const civ2 = game.civs[c.civId];
@@ -248,7 +261,8 @@ export function CityPanel({
                     .slice(1)
                     .map(x => x.name)
                     .join(', ')} by road or river.`
-                : 'Unlinked: roads share goods and food.'}
+                : 'Not joined to your other settlements: a road shares goods and food.'}{' '}
+              Troops can be equipped from every store of the realm.
             </InfoButton>
           </h3>
           <div className="dc-line">
@@ -262,9 +276,6 @@ export function CityPanel({
             <GoodsChips goods={marketStock(game, c)} unit=" in store" />
           </div>
           <div className="actions">
-            <button className="primary" onClick={onOpen}>
-              <Icon name="city" /> City &amp; districts…
-            </button>
             <button
               disabled={!canLevy}
               onClick={onLevy}
@@ -375,6 +386,18 @@ export function CityPanel({
               <button disabled={!ship} onClick={() => onShip(ship)} title={`${SHIP_CREW} crew`}>
                 Launch <Chip icon="people" n={`−${SHIP_CREW}`} title="Crew" />
               </button>
+              {(() => {
+                const d = civ.designs.find(x => x.id === ship);
+                if (!d) return null;
+                const cost = loadoutCost(d.loadout);
+                const short = shortOf(armsStock(game, c), cost);
+                return (
+                  <span className="mix-each small">
+                    <Goods goods={cost} empty="Free" missing={new Set(short.map(x => x.good))} />
+                    {short.length > 0 && <b className="bad">Not enough: {shortText(short)}</b>}
+                  </span>
+                );
+              })()}
             </div>
           )}
           {hasSlot(game, c, 'shipyard') && !civ.designs.some(d => d.naval) && (

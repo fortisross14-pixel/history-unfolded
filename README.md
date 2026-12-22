@@ -103,7 +103,8 @@ npm run check:perf           # map frame times with the CPU slowed 4x
   to other peoples.
 - **Roads and markets**: roads are built, not given: any army early, workers from the Medieval
   age, engineers from the Industrial (half a move per hex along them). Cities
-  joined by road or river share one store; an enemy on the road cuts it.
+  joined by road or river share one store; an enemy on the road cuts it. Troops can be
+  equipped from every store of the realm.
 - **Difficulty**: Discovery, Standard or Veteran, chosen at New game, with its modifiers shown.
 - **Game speed**: Quick (150 turns), Standard (250) or Epic (400). A speed is more than a turn
   limit: research, culture, building, wonders and growth all cost less in a quicker game, so all

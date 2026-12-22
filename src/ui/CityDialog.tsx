@@ -72,7 +72,7 @@ interface Props {
   c: City;
   startHex?: number;
   /** the tab to open on: the overview, the districts, or production */
-  startTab?: 'overview' | 'districts' | 'production';
+  startTab?: 'overview' | 'districts' | 'production' | 'production';
   report: (r: Result) => void;
   onClose: () => void;
 }

@@ -130,7 +130,7 @@ type Dialog =
   | { kind: 'report' }
   | { kind: 'keys' }
   | { kind: 'culture' }
-  | { kind: 'city'; cityId: number; hex?: number; tab?: 'overview' | 'districts' }
+  | { kind: 'city'; cityId: number; hex?: number; tab?: 'overview' | 'districts' | 'production' }
   | { kind: 'designs'; open?: number | 'new' }
   | { kind: 'peoples' }
   | { kind: 'goods' }
@@ -583,7 +583,7 @@ export function Game({
           go: () => {
             setSel({ kind: 'city', id: c.id });
             focus(c.hex);
-            setDialog({ kind: 'city', cityId: c.id, tab: 'districts' });
+            setSheetOpen(true);
           },
         });
     for (const f of idle())
@@ -824,10 +824,10 @@ export function Game({
     setArmed(-1);
     act();
   };
-  /** One of my settlements: its card on the side and its screen open at once. */
+  /** One of my settlements: its panel on the side. Its window opens only from there. */
   const openCity = (id: number) => {
     setSel({ kind: 'city', id });
-    setDialog({ kind: 'city', cityId: id });
+    setSheetOpen(true);
   };
   const onClick = (hex: number, touch = false) => {
     const mineHere = formationsAt(game, hex).filter(f => f.civId === me.id);
@@ -864,7 +864,7 @@ export function Game({
       setSel({ kind: 'formation', id: ids[(cur + 1) % ids.length] });
       return;
     }
-    // nothing of mine selected: my settlement opens at once (its garrison is listed on its card)
+    // nothing of mine selected: my settlement's panel (its garrison is listed there)
     if (cityHere && known && cityHere.civId === me.id) return openCity(cityHere.id);
     if (here.length) {
       setSel({ kind: 'formation', id: ids[0] });
@@ -1615,7 +1615,7 @@ export function Game({
                 if (f) setSel({ kind: 'formation', id: f.id });
               }
             }}
-            onOpen={() => setDialog({ kind: 'city', cityId: selCity.id })}
+            onOpen={tab => setDialog({ kind: 'city', cityId: selCity.id, tab })}
             onShip={designId => report(buildShip(game, selCity.id, designId))}
             onGovernor={id => report(assignGovernor(game, me.id, selCity.id, id) as Result)}
             onRename={n => report(renameCity(game, selCity.id, n))}
@@ -2045,11 +2045,8 @@ export function Game({
           onCity={id => {
             const c = game.cities.find(x => x.id === id)!;
             if (c.civId === me.id) {
-              // your own settlement: its screen
-              setSel({ kind: 'city', id });
-              focus(c.hex);
-              setDialog({ kind: 'city', cityId: id });
-              return;
+              // your own settlement: its panel, on the map
+              openCity(id);
             }
             setDialog(null);
             focus(c.hex);

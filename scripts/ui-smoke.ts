@@ -93,14 +93,17 @@ await page.click('.modal.culture .x');
 
 // founding opened nothing: the new city waits in the to-do list ("Plan Corin")
 if (await page.$('.modal.city-screen')) throw new Error('founding a city opened the city screen');
-for (let i = 0; i < 6 && !(await page.$('.modal.city-screen')); i++) {
+for (let i = 0; i < 6 && !(await page.$('.panel.city .cp-open')); i++) {
   const label = (await page.textContent('button.next')) ?? '';
   await page.click('button.next');
   await page.waitForTimeout(120);
   if (!label.startsWith('Plan') && (await page.$('.modal'))) await page.keyboard.press('Escape');
 }
-if (!(await page.$('.modal.city-screen'))) throw new Error('the to-do list never offered the city');
+if (!(await page.$('.panel.city .cp-open')))
+  throw new Error('the to-do list never offered the city');
+if (await page.$('.modal.city-screen')) throw new Error('the to-do list opened the city window');
 await page.screenshot({ path: `${out}/3-todo-city.png` });
+await page.click('.cp-open button:has-text("Districts")');
 await page.waitForSelector('.modal.city-screen');
 await page.screenshot({ path: `${out}/3a-city-screen.png` });
 // a new settlement holds only its centre: no free district yet, the rest locked until it grows
@@ -118,13 +121,17 @@ const homeHex = await page.evaluate(() => {
   return c.hex as number;
 });
 await page.waitForTimeout(400);
-// with nothing selected, clicking my settlement on the map opens its screen at once
+// clicking my settlement on the map shows its side panel; its window opens only from there
 const homeAt = await hexPoint(homeHex);
 if (!homeAt) throw new Error('the home settlement is not on screen');
 await page.mouse.click(homeAt.x, homeAt.y);
-await page.waitForSelector('.modal.city-screen', { timeout: 3000 }).catch(() => {
-  throw new Error('clicking my settlement did not open its screen');
+await page.waitForSelector('.panel.city .cp-open', { timeout: 3000 }).catch(() => {
+  throw new Error('clicking my settlement did not show its panel');
 });
+if (await page.$('.modal')) throw new Error('clicking my settlement opened a window');
+await page.screenshot({ path: `${out}/3a-city-panel.png` });
+await page.click('.cp-open button:has-text("Overview")');
+await page.waitForSelector('.modal.city-screen');
 // the overview first; districts and the 3D scene on their own tab
 await page.screenshot({ path: `${out}/3a-city-overview.png` });
 await page.click('.city-tabs button:has-text("Districts")');

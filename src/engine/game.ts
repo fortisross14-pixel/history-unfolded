@@ -73,10 +73,13 @@ import {
   TIERS,
   rankOf,
   landOf,
+  armsSpend,
+  armsStock,
   marketCities,
   marketSpend,
   marketStock,
   marketTake,
+  STORE_EPS,
   capStores,
   powderNeed,
   slotProblem,
@@ -562,7 +565,10 @@ export function buildShip(s: GameState, cityId: number, designId: number): Resul
           o.cohorts.length < capOf(o, s),
       ),
     ) ?? water[0];
-  if (!marketSpend(s, c, loadoutCost(d.loadout))) return fail(`${c.name} cannot pay for the ship.`);
+  const price = loadoutCost(d.loadout);
+  const short = shortOf(armsStock(s, c), price);
+  if (short.length || !armsSpend(s, c, price))
+    return fail(`Not enough goods: ${shortText(short)}.`);
   c.pop -= SHIP_CREW;
   const ship: Cohort = {
     id: s.nextId++,
@@ -1232,17 +1238,31 @@ export function cityYield(s: GameState, c: City) {
 
 // ---------------------------------------------------------------- refit
 
-/** Re-equip some cohorts of a formation. Goods come from the city whose territory it stands in. */
+export interface Shortage {
+  good: string;
+  need: number;
+  have: number;
+}
+/** What a store lacks for a cost, good by good. */
+export const shortOf = (stock: Record<string, number>, cost: Record<string, number>): Shortage[] =>
+  Object.entries(cost)
+    .filter(([k, n]) => (stock[k] ?? 0) < n - STORE_EPS)
+    .map(([k, n]) => ({ good: k, need: n, have: Math.floor((stock[k] ?? 0) + STORE_EPS) }));
+export const shortText = (list: Shortage[]) =>
+  list.map(m => `${goodName(m.good)} ${m.have} of ${m.need}`).join(', ');
+
+/** Re-equip some cohorts of a formation. Goods come from the realm's stores (see armsCities). */
 export type RefitPreview =
   | { problem: string }
   | {
       problem: null;
       city: City;
-      far: boolean;
       armoury: boolean;
       cost: Record<string, number>;
       refund: Record<string, number>;
-      missing: { good: string; need: number; have: number }[];
+      /** what the stores hold for arms now */
+      stock: Record<string, number>;
+      missing: Shortage[];
     };
 
 export function refitPreview(
@@ -1266,10 +1286,8 @@ export function refitPreview(
   if (problem) return { problem };
   const c = supplyingCity(s, f.civId, f.hex);
   if (!c) return { problem: 'Refit only inside your territory, near one of your cities.' };
-  const g = gridOf(s);
   const armoury = hasSlot(s, c, 'armoury');
-  const far = !armoury && distance(g, c.hex, f.hex) > CITY_RADIUS;
-  const mul = (far ? 1.5 : 1) * (armoury ? 0.8 : 1) * pct(civMods(s, f.civId).refitPct);
+  const mul = (armoury ? 0.8 : 1) * pct(civMods(s, f.civId).refitPct);
   const cost: Record<string, number> = {},
     refund: Record<string, number> = {};
   const ids = new Set(cohortIds);
@@ -1279,25 +1297,19 @@ export function refitPreview(
     for (const [k, n] of Object.entries(r.cost)) cost[k] = (cost[k] ?? 0) + n * mul;
     for (const [k, n] of Object.entries(r.refund)) refund[k] = (refund[k] ?? 0) + n;
   }
-  for (const k of Object.keys(cost)) cost[k] = Math.ceil(cost[k]);
+  for (const k of Object.keys(cost)) cost[k] = Math.ceil(cost[k] - STORE_EPS);
   for (const k of Object.keys(refund)) refund[k] = Math.floor(refund[k]);
-  const stock = marketStock(s, c);
-  const missing = Object.entries(cost)
-    .filter(([k, n]) => (stock[k] ?? 0) < n)
-    .map(([k, n]) => ({ good: k, need: n, have: stock[k] ?? 0 }));
-  return { city: c, far, armoury, cost, refund, missing, problem: null };
+  const stock = armsStock(s, c);
+  return { city: c, armoury, cost, refund, stock, missing: shortOf(stock, cost), problem: null };
 }
 
 export function refit(s: GameState, fid: number, cohortIds: number[], to: Loadout): Result {
   const p = refitPreview(s, fid, cohortIds, to);
   if (p.problem !== null) return fail(p.problem);
-  if (p.missing.length)
-    return fail(
-      `${p.city.name} lacks ${p.missing.map(m => `${m.need - m.have} ${goodName(m.good)}`).join(', ')}.`,
-    );
+  if (p.missing.length) return fail(`Not enough goods: ${shortText(p.missing)}.`);
   const f = formation(s, fid)!;
   const ids = new Set(cohortIds);
-  if (!marketSpend(s, p.city, p.cost)) return fail('The market cannot pay for it.');
+  if (!armsSpend(s, p.city, p.cost)) return fail('The stores cannot pay for it.');
   for (const [k, n] of Object.entries(p.refund))
     if (n > 0) p.city.stockpile[k] = (p.city.stockpile[k] ?? 0) + n;
   let n = 0;
@@ -3510,4 +3522,4 @@ export function buildRoad(s: GameState, fid: number): Result {
   return ok('Road built.');
 }
 
-export { marketCities, marketStock };
+export { armsStock, marketCities, marketStock };

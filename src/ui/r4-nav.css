@@ -152,6 +152,59 @@
   padding-top: 2px;
 }
 
+/* what one more hundred costs, and how many the stores can pay for */
+.mix-each {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding-bottom: 3px;
+}
+/* a settlement's panel: the way into its window, first */
+.cp-open {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 6px;
+  margin: 8px 0;
+}
+.cp-open button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 4px 6px;
+  min-width: 0;
+  font-size: 13px;
+  letter-spacing: 0;
+}
+/* the main button's display capitals are too wide for a third of a phone */
+.cp-open button.primary {
+  font-family: inherit;
+  font-variant: normal;
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 13px;
+  padding: 4px 6px;
+}
+@media (pointer: coarse) {
+  .cp-open button {
+    min-height: 44px;
+  }
+}
+/* the Goods window: where the goods lie when towns are not joined */
+.stores-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 8px 0;
+}
+.gl-where {
+  display: block;
+  padding-left: 28px;
+}
+
 /* ---- a foreign settlement's people, under its card */
 .side .panel.city-people {
   margin-top: 8px;

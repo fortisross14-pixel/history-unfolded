@@ -3,7 +3,7 @@
  * clicking every formation. A group can gather at a place (each army takes its own post around
  * it, so they do not merge), defend a place (they return to their posts and dig in whenever they
  * are pulled away), and keep to a unit design (every few turns, inside your lands, cohorts not
- * yet equipped as that design are refitted, as far as the market can pay). Orders are the
+ * yet equipped as that design are refitted, as far as the stores can pay). Orders are the
  * player's own and can be changed or dropped at any time; a direct order to one army takes it
  * out of its group.
  */
@@ -17,9 +17,11 @@ import {
   log,
   planPath,
   refitPreview,
+  shortOf,
+  shortText,
 } from './game.ts';
 import type { Result } from './game.ts';
-import type { ArmyGroup, Civ, Formation, GameState } from './types.ts';
+import type { ArmyGroup, Civ, Design, Formation, GameState } from './types.ts';
 
 /** turns between a group's refits to its design */
 export const REFIT_EVERY = 5;
@@ -204,42 +206,67 @@ function runGroup(s: GameState, g: ArmyGroup): string[] {
   return msgs;
 }
 
+/**
+ * As many of an army's cohorts as the stores can pay to refit, after what others already took
+ * (`spent`): some of an army is better than none of it.
+ */
+function affordable(
+  s: GameState,
+  f: Formation,
+  d: Design,
+  spent: Record<string, number>,
+): { ids: number[]; cost: Record<string, number>; why?: string } {
+  const all = f.cohorts.filter(c => c.designId !== d.id).map(c => c.id);
+  if (!all.length) return { ids: [], cost: {} };
+  // an army on the march keeps marching; it is refitted once it stands
+  if (f.path.length) return { ids: [], cost: {}, why: 'on the march' };
+  let why = '';
+  for (let n = all.length; n > 0; n--) {
+    const p = refitPreview(s, f.id, all.slice(0, n), d.loadout);
+    if (p.problem !== null) return { ids: [], cost: {}, why: p.problem };
+    const left = Object.fromEntries(
+      Object.entries(p.stock).map(([k, x]) => [k, x - (spent[k] ?? 0)]),
+    );
+    const short = shortOf(left, p.cost);
+    if (!short.length) return { ids: all.slice(0, n), cost: p.cost };
+    why = `not enough goods: ${shortText(short)}`;
+  }
+  return { ids: [], cost: {}, why };
+}
+
 /** What refitting the group to its design would cost now, and which armies cannot be refitted. */
 export function groupRefitPreview(
   s: GameState,
   civId: number,
   gid: number,
-): { cost: Record<string, number>; ready: number; excluded: { name: string; why: string }[] } {
+): {
+  cost: Record<string, number>;
+  /** armies refitted in full or in part, and their cohorts */
+  ready: number;
+  cohorts: number;
+  excluded: { name: string; why: string }[];
+} {
   const civ = s.civs[civId];
   const g = groupsOf(civ).find(x => x.id === gid);
   const d = civ.designs.find(x => x.id === g?.designId);
   const cost: Record<string, number> = {};
   const excluded: { name: string; why: string }[] = [];
-  let ready = 0;
-  if (!g || !d) return { cost, ready, excluded };
+  let ready = 0,
+    cohorts = 0;
+  if (!g || !d) return { cost, ready, cohorts, excluded };
   for (const f of members(s, g)) {
-    const ids = f.cohorts.filter(c => c.designId !== d.id).map(c => c.id);
-    if (!ids.length) continue;
-    const p = refitPreview(s, f.id, ids, d.loadout);
-    if (p.problem !== null) {
-      excluded.push({ name: f.name, why: p.problem });
-      continue;
-    }
-    if (p.missing.length) {
-      excluded.push({
-        name: f.name,
-        why: `${p.city.name} lacks ${p.missing.map(m => m.good).join(', ')}`,
-      });
-      continue;
-    }
+    const p = affordable(s, f, d, cost);
+    if (p.why) excluded.push({ name: f.name, why: p.why });
+    if (!p.ids.length) continue;
     ready++;
+    cohorts += p.ids.length;
     for (const [k, n] of Object.entries(p.cost)) cost[k] = (cost[k] ?? 0) + n;
   }
-  return { cost, ready, excluded };
+  return { cost, ready, cohorts, excluded };
 }
 
 /** Refit the members that can be, now. */
-function refitGroup(s: GameState, civId: number, g: ArmyGroup): number {
+export function refitGroup(s: GameState, civId: number, g: ArmyGroup): number {
   const d = s.civs[civId].designs.find(x => x.id === g.designId);
   if (!d) {
     delete g.designId;
@@ -247,9 +274,7 @@ function refitGroup(s: GameState, civId: number, g: ArmyGroup): number {
   }
   let n = 0;
   for (const f of members(s, g)) {
-    // an army on the march keeps marching; it is refitted once it stands
-    if (f.path.length) continue;
-    const ids = f.cohorts.filter(c => c.designId !== d.id).map(c => c.id);
+    const { ids } = affordable(s, f, d, {});
     if (ids.length && assignDesign(s, f.id, ids, d.id).ok) n += ids.length;
   }
   return n;
@@ -270,7 +295,8 @@ export function armyGroupTurn(s: GameState, civ: Civ): string[] {
     if (g.designId !== undefined && s.turn - (g.refitAt ?? 0) >= REFIT_EVERY) {
       g.refitAt = s.turn;
       const n = refitGroup(s, civ.id, g);
-      if (n && civ.isPlayer) out.push(`${g.name}: ${n} cohorts re-equipped to the group's design.`);
+      if (n && civ.isPlayer)
+        out.push(`${g.name}: ${n * 100} people re-equipped to the group's design.`);
     }
   }
   return out;

@@ -113,7 +113,7 @@ export function ArmyGroups({
             </div>
             {pre && (pre.ready > 0 || pre.excluded.length > 0) && (
               <p className="small muted">
-                Next refit: {pre.ready} {pre.ready === 1 ? 'army' : 'armies'}
+                Next refit: {pre.cohorts * 100} people
                 {cost ? `, ${cost}` : ''}
                 {pre.excluded.length > 0 &&
                   ` · not now: ${pre.excluded.map(x => `${x.name} (${x.why})`).join('; ')}`}

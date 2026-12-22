@@ -1,7 +1,8 @@
 import { foundKind } from '../engine/colonies.ts';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Icon } from './icons.tsx';
 import { ITEMS, SLOTS } from '../data/items.ts';
+import { GOODS } from '../data/goods.ts';
 import { RELIEF, TERRAIN, VEGETATION } from '../data/terrain.ts';
 import {
   canFoundCity,
@@ -14,6 +15,7 @@ import {
   formationStrength,
   strengthText,
   refitPreview,
+  shortOf,
   supplyingCity,
   territoryRadius,
   commanderOf,
@@ -476,10 +478,16 @@ function AssignMix({
   const step = (k: string, by: 1 | -1) => {
     const w = { ...want };
     if (by > 0) {
-      // a free place first, else one from those of no design
+      // a free place first, else one of no design, else one from the biggest other design
       if (free <= 0) {
-        if ((w.rest ?? 0) <= 0) return;
-        w.rest--;
+        const from =
+          (w.rest ?? 0) > 0
+            ? 'rest'
+            : Object.keys(w)
+                .filter(x => x !== k && w[x] > 0)
+                .sort((a, b) => w[b] - w[a])[0];
+        if (!from) return;
+        w[from]--;
       }
       w[k] = (w[k] ?? 0) + 1;
     } else {
@@ -489,7 +497,7 @@ function AssignMix({
     setWant(w);
   };
   // which cohorts change: each design keeps its own up to its count, the others are re-equipped
-  const plan = useMemo(() => {
+  const plan = (() => {
     const keep = new Set<number>();
     const kept: Record<string, number> = {};
     for (const c of f.cohorts) {
@@ -515,7 +523,7 @@ function AssignMix({
         ...l,
         preview: refitPreview(game, f.id, l.ids, l.design.loadout),
       }));
-  }, [want, shape, game.turn, f.hex, designs.length]);
+  })();
   const sum: Record<string, number> = {};
   for (const l of plan)
     if (l.preview.problem === null)
@@ -523,9 +531,29 @@ function AssignMix({
   const first = plan
     .map(l => l.preview)
     .find((x): x is Extract<RefitPreview, { problem: null }> => x.problem === null);
-  const blocked = plan.some(l => l.preview.problem !== null || l.preview.missing.length > 0);
+  // the lines are paid from the same stores: it is their sum that must fit
+  const short = first ? shortOf(first.stock, sum) : [];
+  const blocked = short.length > 0 || plan.some(l => l.preview.problem !== null);
+  /** one more hundred of a design: its price, and how many the stores could pay for */
+  const each = (d: (typeof designs)[number]) => {
+    const c = f.cohorts.find(x => x.designId === null) ?? f.cohorts.find(x => x.designId !== d.id);
+    const p = c && refitPreview(game, f.id, [c.id], d.loadout);
+    if (!p || p.problem !== null) return null;
+    const goods = Object.entries(p.cost).filter(([, n]) => n > 0);
+    const most = goods.length
+      ? Math.min(...goods.map(([k, n]) => Math.floor(((p.stock[k] ?? 0) + 1e-6) / n)))
+      : Infinity;
+    return { cost: p.cost, most, missing: new Set(p.missing.map(x => x.good)) };
+  };
   const changed = plan.reduce((a, l) => a + l.ids.length, 0);
-  const row = (k: string, label: string, n: number, canAdd: boolean, tip: string) => (
+  const row = (
+    k: string,
+    label: string,
+    n: number,
+    canAdd: boolean,
+    tip: string,
+    price: ReturnType<typeof each>,
+  ) => (
     <div key={k} className={`mix-row ${n ? 'on' : ''}`} title={tip}>
       <span className="mix-name">{label}</span>
       <span className="mix-people muted small">{(n * 100).toLocaleString()}</span>
@@ -546,6 +574,18 @@ function AssignMix({
           +
         </button>
       </div>
+      {price && (
+        <span className="mix-each small muted">
+          <Goods goods={price.cost} empty="Free" missing={price.missing} /> per 100
+          {price.most !== Infinity && (
+            <b className={price.most ? '' : 'bad'}>
+              {' '}
+              ·{' '}
+              {price.most ? `goods for ${(price.most * 100).toLocaleString()}` : 'not enough goods'}
+            </b>
+          )}
+        </span>
+      )}
     </div>
   );
   return (
@@ -563,8 +603,9 @@ function AssignMix({
           `d${d.id}`,
           d.name,
           want[`d${d.id}`] ?? 0,
-          free > 0 || rest > 0,
+          (want[`d${d.id}`] ?? 0) < total,
           `${d.name}: cohorts of 100`,
+          each(d),
         ),
       )}
       {(restNow > 0 || rest > 0 || free > 0) && (
@@ -608,16 +649,13 @@ function AssignMix({
               <b>Total:</b> <Goods goods={sum} empty="Free" />
             </li>
           )}
-          {first && (
-            <li className="muted">
-              {first.city.name}
-              {first.far && (
-                <span className="fp-tag bad" title="Away from the city: +50% cost">
-                  +50%
-                </span>
-              )}
+          {short.map(m => (
+            <li key={m.good} className="bad" role="status">
+              <b>
+                Needs {m.need} {GOODS[m.good]?.name.toLowerCase() ?? m.good}, you have {m.have}.
+              </b>
             </li>
-          )}
+          ))}
         </ul>
       )}
       <button

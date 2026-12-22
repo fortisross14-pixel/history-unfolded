@@ -687,7 +687,7 @@ const list: SlotType[] = [
     armoury: true,
     centreRow: true,
     glyph: '🛡',
-    note: 'Equipping troops near this settlement costs 20% less and no distance surcharge.',
+    note: 'Equipping troops near this settlement costs 20% less.',
   },
   {
     id: 'barracks',

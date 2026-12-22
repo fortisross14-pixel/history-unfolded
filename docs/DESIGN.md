@@ -122,8 +122,10 @@ damage type, charge, anti-charge, morale, movement, sight.
 - **Editing a design** does not re-arm troops in the field. Their cohorts show as _outdated_
   until they are equipped again (paying only for the difference).
 - Equipping is done inside your own territory, paid from the city whose territory the formation
-  stands in (+50% away from the city itself), and uses the formation's remaining moves.
-  Later, an Armoury district slot makes this cheaper and roads let a whole market pay (§8.1).
+  stands in and then from every other store of the realm, joined by road or not. A design
+  that says 3 leather costs 3 leather anywhere on your land. A settlement under siege neither
+  sends nor receives; a colony needs its road or harbour. It uses the formation's remaining
+  moves. An Armoury near by makes it 20% cheaper (§8.1). Buildings still use their own market.
 - The AI uses the same system: it creates its own designs from what it has researched
   (spear levies, javelineers, archers, swordsmen, riders) and splits its levies about 60/40
   between front line and ranged.
@@ -347,7 +349,7 @@ The player's examples are just designs:
    skipped until it can. Unbuilt land next to the city still feeds a few people and gives a
    little wood, so a new city is never stuck.
 7. **Inputs.** Workshops burn 1 wood a turn for 3 production. Armouries make equipping near
-   the city 20% cheaper and drop the +50% distance cost. Barracks give new levies one battle of
+   the city 20% cheaper. Barracks give new levies one battle of
    experience.
 8. **District-level tags** (later): a district with ≥ 5 slots of one group gets a tag that culture
    nodes and techs can reward.
@@ -1648,7 +1650,7 @@ None right now.
 | 6   | First playable content?             | About 10 equipment items and 20 district slot types.                                                                                                                                                                                                                                                         |
 | 8   | How are troops customised?          | Through named **unit designs** with a full kit (weapon, shield, helmet, armour, footwear, ride, kit). Cohorts are assigned to designs; the mix of designs in a formation is what makes it strong.                                                                                                            |
 | 7   | Art?                                | Reuse the Age of Sail art set (parchment, terrain symbols, unit, city and goods sprites) for now.                                                                                                                                                                                                            |
-| 9   | Clicking a city on the map?         | Your own city opens its city screen at once. With one of your formations selected, clicking your city moves the formation into it instead.                                                                                                                                                                   |
+| 9   | Clicking a city on the map?         | Your own city shows its side panel; Districts, Production and Overview there open its window (changed 22 Dec 2026: opening the window at once got in the way). With one of your formations selected, clicking your city moves the formation into it instead.                                                                                                                                                                   |
 | 10  | How are deposits shown?             | The city screen's land map is the real hex ring around the city. Each deposit shows its state (worked, workable, not yet) and its info card names the building, count and techs it needs. Water specials (whales, pearls) work from a district on the shore next to them.                                    |
 | 11  | Double taps on End turn?            | End turn locks while a turn resolves and for 600 ms after it (2.5 s fallback).                                                                                                                                                                                                                               |
 | 12  | Interface look?                     | Imperator-like chrome in CSS (`src/ui/r4-imperator.css`); optional painted sheets (`art/R5-UI-SHEETS.md`) replace pieces as they arrive.                                                                                                                                                                     |
@@ -1659,3 +1661,4 @@ None right now.
 | 17  | Named saves?                        | Never dropped automatically: 12 a game, the player deletes. A save is one transaction; "Saved" is shown after the commit.                                                                                                                                                                                    |
 | 18  | Moving between screens?             | Every realm screen shows the four areas and the tabs of the open one, so no screen has to be closed to reach another (`HubTabs` in `ui/Game.tsx`, `ui/r9-nav.css`). |
 | 19  | Pictures not drawn yet?             | Each choice, event and house looks its picture up by key and shows today’s look until the sheet is cut (`scripts/r9-art-plan.ts`, `art/R9-SHEETS.md`). |
+| 20  | Who may use a good?                 | Buildings: the settlement's own market (road, river, harbours). Troops and ships: every store of the realm, so the Goods total is what an army can use. The Goods window lists where each good lies when stores are separate (`armsCities` in `engine/economy.ts`, `scripts/equipcheck.ts`). |
